@@ -21,6 +21,7 @@ docker compose up --build
 ```bash
 curl localhost:8080/api/chat -H 'Content-Type: application/json' -d '{"message":"What is a Java record?"}'
 curl -N localhost:8080/api/chat/stream -H 'Content-Type: application/json' -d '{"message":"Explain virtual threads"}'
+curl localhost:8080/api/tickets/analyze -H 'Content-Type: application/json' -d '{"report":"Checkout returns 500 since the last release"}'
 ```
 
 ## Use Gemini instead
@@ -30,7 +31,7 @@ Copy `.env.example` to `.env`, set `AI_PROVIDER=google-genai` and `GEMINI_API_KE
 ## Roadmap
 
 - [x] 1. Chat API, streaming, switchable models
-- [ ] 2. Structured output
+- [x] 2. Structured output
 - [ ] 3. Conversations with the Session API
 - [ ] 4. RAG with pgvector and citations
 - [ ] 5. Tool calling with approval
