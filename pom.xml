@@ -16,6 +16,9 @@
 	<properties>
 		<java.version>21</java.version>
 		<spring-ai.version>2.1.0</spring-ai.version>
+		<!-- Security fixes newer than the Spring defaults. Remove once Spring catches up. -->
+		<tomcat.version>11.0.29</tomcat.version>
+		<guava.version>33.7.2-android</guava.version>
 	</properties>
 	<dependencies>
 		<dependency>
@@ -57,6 +60,11 @@
 	</dependencies>
 	<dependencyManagement>
 		<dependencies>
+			<dependency>
+				<groupId>com.google.guava</groupId>
+				<artifactId>guava</artifactId>
+				<version>${guava.version}</version>
+			</dependency>
 			<dependency>
 				<groupId>org.springframework.ai</groupId>
 				<artifactId>spring-ai-bom</artifactId>

@@ -1,9 +1,9 @@
 package io.github.bharathbk77.devmate.chat;
 
+import io.github.bharathbk77.devmate.chat.dto.ChatReply;
+import io.github.bharathbk77.devmate.chat.dto.ChatRequest;
+import io.github.bharathbk77.devmate.chat.service.ChatService;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Size;
-import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -11,26 +11,23 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import reactor.core.publisher.Flux;
 
+/**
+ * REST controller exposing synchronous and streaming chat endpoints.
+ */
 @RestController
 @RequestMapping("/api/chat")
 class ChatController {
 
-	private final ChatClient chatClient;
+	private final ChatService chatService;
 
-	ChatController(ChatClient chatClient) {
-		this.chatClient = chatClient;
-	}
-
-	record ChatRequest(@NotBlank @Size(max = 8000) String message) {
-	}
-
-	record ChatReply(String content) {
+	ChatController(ChatService chatService) {
+		this.chatService = chatService;
 	}
 
 	/** Waits for the complete answer. */
 	@PostMapping
 	ChatReply chat(@Valid @RequestBody ChatRequest request) {
-		return new ChatReply(chatClient.prompt().user(request.message()).call().content());
+		return chatService.chat(request);
 	}
 
 	/**
@@ -39,7 +36,7 @@ class ChatController {
 	 */
 	@PostMapping(path = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
 	Flux<ChatReply> stream(@Valid @RequestBody ChatRequest request) {
-		return chatClient.prompt().user(request.message()).stream().content().map(ChatReply::new);
+		return chatService.stream(request);
 	}
 
 }

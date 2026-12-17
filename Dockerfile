@@ -6,9 +6,10 @@ RUN ./mvnw -q -B dependency:go-offline
 COPY src src
 RUN ./mvnw -q -B package -DskipTests && cp target/*.jar app.jar
 
-FROM eclipse-temurin:21-jre
+FROM eclipse-temurin:21-jre-alpine
 WORKDIR /app
-RUN useradd --system devmate
+# Install the latest security fixes, then create a non-root user
+RUN apk upgrade --no-cache && adduser -S devmate
 COPY --from=build /app/app.jar app.jar
 USER devmate
 # Tuned for small (512 MB) free-tier containers
