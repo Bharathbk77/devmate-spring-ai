@@ -18,6 +18,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import reactor.core.publisher.Flux;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -63,7 +64,8 @@ class ChatControllerTests {
 		mvc.perform(post("/api/chat").contentType(MediaType.APPLICATION_JSON).content("{\"message\":\"trigger-error\"}"))
 			.andExpect(status().isBadGateway())
 			.andExpect(jsonPath("$.title").value("AI Provider Error"))
-			.andExpect(jsonPath("$.detail").value(containsString("Simulated provider failure")));
+			.andExpect(jsonPath("$.detail").value("The AI service is unavailable. Please try again."))
+			.andExpect(content().string(not(containsString("Simulated provider failure"))));
 	}
 
 	@TestConfiguration
