@@ -1,0 +1,36 @@
+spring:
+  application:
+    name: devmate
+  mvc:
+    problemdetails:
+      enabled: true
+  ai:
+    model:
+      # Selects which provider's ChatModel is created: ollama | google-genai
+      chat: ${AI_PROVIDER:ollama}
+      # Enabled in later phases
+      embedding: none
+      embedding.text: none
+      image: none
+      audio.transcription: none
+      audio.speech: none
+    ollama:
+      base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
+      chat:
+        model: ${OLLAMA_MODEL:qwen3:8b}
+        temperature: 0.3
+    google:
+      genai:
+        api-key: ${GEMINI_API_KEY:}
+        chat:
+          model: ${GEMINI_MODEL:gemini-flash-latest}
+          temperature: 0.3
+
+server:
+  port: ${PORT:8080}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
