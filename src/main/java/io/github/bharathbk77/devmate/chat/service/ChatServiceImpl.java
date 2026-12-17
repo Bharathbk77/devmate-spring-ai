@@ -13,9 +13,6 @@ import reactor.core.publisher.Flux;
 @Service
 public class ChatServiceImpl implements ChatService {
 
-	/** Safe to show to API callers. The real cause is kept on the exception and only logged. */
-	private static final String UNAVAILABLE = "The AI service is unavailable. Please try again.";
-
 	private final ChatClient chatClient;
 
 	public ChatServiceImpl(ChatClient chatClient) {
@@ -35,7 +32,7 @@ public class ChatServiceImpl implements ChatService {
 			throw ex;
 		}
 		catch (RuntimeException ex) {
-			throw new AiProviderException(UNAVAILABLE, ex);
+			throw new AiProviderException(ex);
 		}
 	}
 
@@ -47,7 +44,7 @@ public class ChatServiceImpl implements ChatService {
 			.content()
 			.map(ChatReply::new)
 			.onErrorMap(RuntimeException.class,
-					ex -> ex instanceof AiProviderException ? ex : new AiProviderException(UNAVAILABLE, ex));
+					ex -> ex instanceof AiProviderException ? ex : new AiProviderException(ex));
 	}
 
 }
