@@ -51,9 +51,19 @@ class ChatControllerTests {
 	}
 
 	@Test
-	void rejectsBlankMessage() throws Exception {
+	void rejectsBlankMessageWithProblemDetail() throws Exception {
 		mvc.perform(post("/api/chat").contentType(MediaType.APPLICATION_JSON).content("{\"message\":\" \"}"))
-			.andExpect(status().isBadRequest());
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.title").value("Validation Error"))
+			.andExpect(jsonPath("$.errors.message").value("Message must not be blank"));
+	}
+
+	@Test
+	void returnsBadGatewayWhenAiProviderFails() throws Exception {
+		mvc.perform(post("/api/chat").contentType(MediaType.APPLICATION_JSON).content("{\"message\":\"trigger-error\"}"))
+			.andExpect(status().isBadGateway())
+			.andExpect(jsonPath("$.title").value("AI Provider Error"))
+			.andExpect(jsonPath("$.detail").value(containsString("Simulated provider failure")));
 	}
 
 	@TestConfiguration
@@ -64,6 +74,9 @@ class ChatControllerTests {
 			return new ChatModel() {
 				@Override
 				public ChatResponse call(Prompt prompt) {
+					if (prompt.getContents().contains("trigger-error")) {
+						throw new IllegalStateException("Simulated provider failure");
+					}
 					return reply(prompt.getContents());
 				}
 
