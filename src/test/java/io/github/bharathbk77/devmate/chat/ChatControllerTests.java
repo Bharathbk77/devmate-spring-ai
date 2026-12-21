@@ -113,6 +113,27 @@ class ChatControllerTests {
 			.andExpect(jsonPath("$.errors.conversationId").value("Conversation id is required"));
 	}
 
+	@Test
+	void uploadsDocumentCitesRelevantAnswerSkipsUnrelatedAndDeletes() throws Exception {
+		mvc.perform(post("/api/docs").contentType(MediaType.APPLICATION_JSON)
+			.content("{\"title\":\"leave-policy.md\",\"content\":\"Employees get 24 paid leaves per year.\"}"))
+			.andExpect(status().isCreated())
+			.andExpect(jsonPath("$.title").value("leave-policy.md"));
+
+		UUID conversation = UUID.randomUUID();
+		ask(conversation, "How many paid leaves?")
+			.andExpect(jsonPath("$.content").value(containsString("You are DevMate")))
+			.andExpect(jsonPath("$.citations[0]").value("leave-policy.md"));
+
+		ask(conversation, "What is a Java record?")
+			.andExpect(jsonPath("$.citations.length()").value(0));
+
+		mvc.perform(delete("/api/docs/{title}", "leave-policy.md")).andExpect(status().isNoContent());
+
+		ask(conversation, "How many paid leaves?")
+			.andExpect(jsonPath("$.citations.length()").value(0));
+	}
+
 	private ResultActions ask(UUID conversation, String message) throws Exception {
 		return mvc
 			.perform(post("/api/chat").contentType(MediaType.APPLICATION_JSON).content(body(conversation, message)))
@@ -141,12 +162,18 @@ class ChatControllerTests {
 
 				@Override
 				public void delete(org.springframework.ai.vectorstore.filter.Filter.Expression filterExpression) {
+					store.clear();
 				}
 
 				@Override
 				public java.util.List<org.springframework.ai.document.Document> similaritySearch(
 						org.springframework.ai.vectorstore.SearchRequest request) {
-					return store.stream().limit(request.getTopK()).toList();
+					String query = request.getQuery().toLowerCase();
+					return store.stream()
+						.filter(doc -> query.contains("leaves") && doc.getText() != null
+								&& doc.getText().toLowerCase().contains("leaves"))
+						.limit(request.getTopK())
+						.toList();
 				}
 			};
 		}

@@ -94,18 +94,18 @@ public class ChatServiceImpl implements ChatService {
 
 	/** The advisors load earlier messages before the call and save the new ones after it. */
 	private ChatClient.ChatClientRequestSpec prompt(ChatRequest request, List<Document> docs) {
-		ChatClient.ChatClientRequestSpec spec = chatClient.prompt()
-			.advisors(memory)
-			.advisors(SessionAdvisors.session(request.conversationId().toString()));
+		String userMessage = request.message();
 		if (!docs.isEmpty()) {
 			String context = docs.stream()
 				.map(doc -> "[" + doc.getMetadata().getOrDefault("source", "doc") + "]\n" + doc.getText())
 				.collect(Collectors.joining("\n\n"));
-			spec = spec.system(
-					"Use the following documentation excerpts when relevant, and cite their source names:\n\n"
-							+ context);
+			userMessage = "Use the following documentation excerpts when relevant, and cite their source names:\n\n"
+					+ context + "\n\nQuestion: " + userMessage;
 		}
-		return spec.user(request.message());
+		return chatClient.prompt()
+			.advisors(memory)
+			.advisors(SessionAdvisors.session(request.conversationId().toString()))
+			.user(userMessage);
 	}
 
 	private static List<String> extractCitations(List<Document> docs) {

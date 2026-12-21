@@ -7,6 +7,7 @@ An AI engineering assistant built with Java 21, Spring Boot 4.2 and Spring AI 2.
 ```bash
 ollama serve               # in its own terminal
 ollama pull qwen3:8b       # first time only
+ollama pull nomic-embed-text # embeddings for RAG
 ./mvnw spring-boot:run
 ```
 
@@ -53,7 +54,7 @@ Copy `.env.example` to `.env`, set `AI_PROVIDER=google-genai` and `GEMINI_API_KE
 - [x] 1. Chat API, streaming, switchable models
 - [x] 2. Structured output
 - [x] 3. Conversations with the Session API
-- [ ] 4. RAG with pgvector and citations
+- [x] 4. RAG with pgvector and citations
 - [ ] 5. Tool calling with approval
 - [ ] 6. MCP server and client
 - [ ] 7. Agent patterns
