@@ -1,19 +1,18 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import Markdown from 'react-markdown'
-import { streamChat } from '../api/client'
+import { deleteConversation, loadHistory, streamChat, type ChatMessage } from '../api/client'
 
-interface Message {
-  role: 'user' | 'assistant'
-  text: string
-}
+const STORAGE_KEY = 'devmate.conversationId'
 
 const EXAMPLES = ['Explain dependency injection', 'What is a Java record?', 'When should I use a database index?']
 
 export function ChatPage() {
-  const [messages, setMessages] = useState<Message[]>([])
+  const [messages, setMessages] = useState<ChatMessage[]>([])
   const [input, setInput] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  // Kept in the browser, so a page refresh continues the same conversation
+  const conversationId = useRef(localStorage.getItem(STORAGE_KEY))
   const abort = useRef<AbortController | null>(null)
   const list = useRef<HTMLDivElement>(null)
   const end = useRef<HTMLDivElement>(null)
@@ -25,6 +24,23 @@ export function ChatPage() {
     }
   }, [messages])
 
+  useEffect(() => {
+    if (!conversationId.current) return
+    loadHistory(conversationId.current)
+      // Do not overwrite a question that was sent while the history was loading
+      .then((history) => setMessages((all) => (all.length === 0 ? history : all)))
+      .catch(() => setError('Could not load your previous conversation.'))
+  }, [])
+
+  function newChat() {
+    // There is no conversation list yet, so the old chat could not be opened again. Delete it.
+    if (conversationId.current) void deleteConversation(conversationId.current).catch(() => {})
+    localStorage.removeItem(STORAGE_KEY)
+    conversationId.current = null
+    setMessages([])
+    setError('')
+  }
+
   function onScroll() {
     const el = list.current
     if (!el) return
@@ -34,6 +50,10 @@ export function ChatPage() {
   async function send(text: string) {
     const question = text.trim()
     if (!question || busy) return
+    if (!conversationId.current) {
+      conversationId.current = crypto.randomUUID()
+      localStorage.setItem(STORAGE_KEY, conversationId.current)
+    }
     const controller = new AbortController()
     abort.current = controller
     stickToBottom.current = true
@@ -43,6 +63,7 @@ export function ChatPage() {
     setMessages((all) => [...all, { role: 'user', text: question }, { role: 'assistant', text: '' }])
     try {
       await streamChat(
+        conversationId.current,
         question,
         (chunk) =>
           setMessages((all) => {
@@ -77,11 +98,16 @@ export function ChatPage() {
 
   return (
     <section className="chat">
+      {messages.length > 0 && (
+        <div className="chat-actions">
+          <button type="button" className="secondary" disabled={busy} onClick={newChat}>New chat</button>
+        </div>
+      )}
       <div className="messages" ref={list} onScroll={onScroll}>
         {messages.length === 0 && (
           <div className="empty">
             <h1>What are you working on?</h1>
-            <p>Ask a coding question. Each question is answered on its own for now.</p>
+            <p>Ask a coding question. DevMate remembers what you said earlier in the chat.</p>
             <div className="examples">
               {EXAMPLES.map((example) => (
                 <button key={example} type="button" className="secondary" onClick={() => void send(example)}>

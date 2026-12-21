@@ -10,6 +10,31 @@ services:
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-flash-latest}
       # Ollama runs on the Mac itself so that it can use the GPU
       OLLAMA_BASE_URL: http://host.docker.internal:11434
+      # Local-only password: the database is not reachable from outside Docker
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/devmate
+      SPRING_DATASOURCE_USERNAME: devmate
+      SPRING_DATASOURCE_PASSWORD: devmate
+    depends_on:
+      db:
+        condition: service_healthy
     extra_hosts:
       - "host.docker.internal:host-gateway"
     mem_limit: 512m
+
+  db:
+    # PostgreSQL with the pgvector extension, which step 4 (RAG) needs
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_DB: devmate
+      POSTGRES_USER: devmate
+      POSTGRES_PASSWORD: devmate
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U devmate -d devmate"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  db-data:
