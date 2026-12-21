@@ -29,10 +29,20 @@ npm run dev                # http://localhost:5173
 ## Try the API
 
 ```bash
-curl localhost:8080/api/chat -H 'Content-Type: application/json' -d '{"message":"What is a Java record?"}'
-curl -N localhost:8080/api/chat/stream -H 'Content-Type: application/json' -d '{"message":"Explain virtual threads"}'
+curl localhost:8080/api/chat -H 'Content-Type: application/json' -d '{"conversationId":"7b0c1f8e-2f4a-4c1b-9d53-0a6f5f0f2a11","message":"What is a Java record?"}'
+curl -N localhost:8080/api/chat/stream -H 'Content-Type: application/json' -d '{"conversationId":"7b0c1f8e-2f4a-4c1b-9d53-0a6f5f0f2a11","message":"Show me an example of one"}'
+curl localhost:8080/api/chat/7b0c1f8e-2f4a-4c1b-9d53-0a6f5f0f2a11            # read the conversation
+curl -X DELETE localhost:8080/api/chat/7b0c1f8e-2f4a-4c1b-9d53-0a6f5f0f2a11  # delete it
 curl localhost:8080/api/tickets/analyze -H 'Content-Type: application/json' -d '{"report":"Checkout returns 500 since the last release"}'
 ```
+
+Use the same `conversationId` (any UUID) to continue a conversation, and a new one to start fresh.
+
+## Where conversations are stored
+
+- `./mvnw spring-boot:run`: in memory (H2), lost when the app stops.
+- `docker compose up`: in PostgreSQL, kept across restarts. `docker compose down -v` deletes the data.
+- Anywhere else: set `SPRING_DATASOURCE_URL` (starting with `jdbc:postgresql://`), `SPRING_DATASOURCE_USERNAME` and `SPRING_DATASOURCE_PASSWORD`.
 
 ## Use Gemini instead
 
@@ -42,7 +52,7 @@ Copy `.env.example` to `.env`, set `AI_PROVIDER=google-genai` and `GEMINI_API_KE
 
 - [x] 1. Chat API, streaming, switchable models
 - [x] 2. Structured output
-- [ ] 3. Conversations with the Session API
+- [x] 3. Conversations with the Session API
 - [ ] 4. RAG with pgvector and citations
 - [ ] 5. Tool calling with approval
 - [ ] 6. MCP server and client
