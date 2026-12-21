@@ -15,6 +15,13 @@ export interface TicketAnalysis {
 export interface ChatMessage {
   role: 'user' | 'assistant'
   text: string
+  citations?: string[]
+}
+
+/** Matches the Java record DocumentInfo. */
+export interface DocumentInfo {
+  title: string
+  chunks: number
 }
 
 /** The parts of Spring's ProblemDetail that the UI shows. */
@@ -57,6 +64,27 @@ export async function deleteConversation(conversationId: string): Promise<void> 
   await request(`/api/chat/${conversationId}`, { method: 'DELETE' })
 }
 
+export async function uploadDocument(title: string, content: string): Promise<DocumentInfo> {
+  const response = await post('/api/docs', { title, content }, 'application/json')
+  return response.json()
+}
+
+export async function uploadDocumentFile(file: File): Promise<DocumentInfo> {
+  const formData = new FormData()
+  formData.append('file', file)
+  const response = await request('/api/docs/upload', { method: 'POST', body: formData })
+  return response.json()
+}
+
+export async function listDocuments(): Promise<DocumentInfo[]> {
+  const response = await request('/api/docs', { headers: { Accept: 'application/json' } })
+  return response.json()
+}
+
+export async function deleteDocument(title: string): Promise<void> {
+  await request(`/api/docs/${encodeURIComponent(title)}`, { method: 'DELETE' })
+}
+
 export async function analyzeTicket(report: string): Promise<TicketAnalysis> {
   const response = await post('/api/tickets/analyze', { report }, 'application/json')
   return response.json()
@@ -69,7 +97,7 @@ export async function analyzeTicket(report: string): Promise<TicketAnalysis> {
 export async function streamChat(
   conversationId: string,
   message: string,
-  onChunk: (text: string) => void,
+  onChunk: (text: string, citations?: string[]) => void,
   signal: AbortSignal,
 ) {
   const response = await post(
@@ -102,7 +130,10 @@ export async function streamChat(
         .filter((line) => line.startsWith('data:'))
         .map((line) => line.slice(5))
         .join('\n')
-      if (data) onChunk((JSON.parse(data) as { content: string }).content)
+      if (data) {
+        const parsed = JSON.parse(data) as { content: string; citations?: string[] }
+        onChunk(parsed.content, parsed.citations)
+      }
     }
   }
 }
