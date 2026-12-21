@@ -11,11 +11,26 @@ export interface TicketAnalysis {
   missingInformation: string[]
 }
 
+/** Matches the Java record PendingApproval. */
+export interface PendingApproval {
+  id: string
+  toolName: string
+  description: string
+}
+
+/** Matches the Java record ApprovalResult. */
+export interface ApprovalResult {
+  status: 'APPROVED' | 'REJECTED'
+  message: string
+}
+
 /** Matches the Java record ChatMessage. */
 export interface ChatMessage {
   role: 'user' | 'assistant'
   text: string
   citations?: string[]
+  pendingApproval?: PendingApproval
+  approvalStatus?: string
 }
 
 /** Matches the Java record DocumentInfo. */
@@ -85,6 +100,16 @@ export async function deleteDocument(title: string): Promise<void> {
   await request(`/api/docs/${encodeURIComponent(title)}`, { method: 'DELETE' })
 }
 
+export async function approveTool(id: string): Promise<ApprovalResult> {
+  const response = await request(`/api/tools/approvals/${id}/approve`, { method: 'POST' })
+  return response.json()
+}
+
+export async function rejectTool(id: string): Promise<ApprovalResult> {
+  const response = await request(`/api/tools/approvals/${id}/reject`, { method: 'POST' })
+  return response.json()
+}
+
 export async function analyzeTicket(report: string): Promise<TicketAnalysis> {
   const response = await post('/api/tickets/analyze', { report }, 'application/json')
   return response.json()
@@ -97,7 +122,7 @@ export async function analyzeTicket(report: string): Promise<TicketAnalysis> {
 export async function streamChat(
   conversationId: string,
   message: string,
-  onChunk: (text: string, citations?: string[]) => void,
+  onChunk: (text: string, citations?: string[], pendingApproval?: PendingApproval) => void,
   signal: AbortSignal,
 ) {
   const response = await post(
@@ -131,8 +156,8 @@ export async function streamChat(
         .map((line) => line.slice(5))
         .join('\n')
       if (data) {
-        const parsed = JSON.parse(data) as { content: string; citations?: string[] }
-        onChunk(parsed.content, parsed.citations)
+        const parsed = JSON.parse(data) as { content: string; citations?: string[]; pendingApproval?: PendingApproval }
+        onChunk(parsed.content, parsed.citations, parsed.pendingApproval)
       }
     }
   }
