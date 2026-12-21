@@ -29,8 +29,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** Uses a fake model, so the tests need neither Ollama nor an API key. */
-@SpringBootTest(properties = "spring.ai.model.chat=none")
+/** Uses a fake model and vector store, so the tests need neither Ollama, Postgres, nor an API key. */
+@SpringBootTest(properties = {
+		"spring.ai.model.chat=none",
+		"spring.ai.model.embedding=none",
+		"spring.ai.model.embedding.text=none",
+		"spring.ai.vectorstore.pgvector.initialize-schema=false"
+})
 @AutoConfigureMockMvc
 class ChatControllerTests {
 
@@ -120,6 +125,31 @@ class ChatControllerTests {
 
 	@TestConfiguration
 	static class FakeModelConfig {
+
+		@Bean
+		org.springframework.ai.vectorstore.VectorStore fakeVectorStore() {
+			java.util.List<org.springframework.ai.document.Document> store = new java.util.concurrent.CopyOnWriteArrayList<>();
+			return new org.springframework.ai.vectorstore.VectorStore() {
+				@Override
+				public void add(java.util.List<org.springframework.ai.document.Document> documents) {
+					store.addAll(documents);
+				}
+
+				@Override
+				public void delete(java.util.List<String> idList) {
+				}
+
+				@Override
+				public void delete(org.springframework.ai.vectorstore.filter.Filter.Expression filterExpression) {
+				}
+
+				@Override
+				public java.util.List<org.springframework.ai.document.Document> similaritySearch(
+						org.springframework.ai.vectorstore.SearchRequest request) {
+					return store.stream().limit(request.getTopK()).toList();
+				}
+			};
+		}
 
 		@Bean
 		ChatModel fakeChatModel() {
