@@ -15,17 +15,28 @@ export function ChatPage() {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const abort = useRef<AbortController | null>(null)
+  const list = useRef<HTMLDivElement>(null)
   const end = useRef<HTMLDivElement>(null)
+  const stickToBottom = useRef(true)
 
   useEffect(() => {
-    if (messages.length > 0) end.current?.scrollIntoView?.({ block: 'end' })
+    if (messages.length > 0 && stickToBottom.current) {
+      end.current?.scrollIntoView?.({ block: 'end' })
+    }
   }, [messages])
+
+  function onScroll() {
+    const el = list.current
+    if (!el) return
+    stickToBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40
+  }
 
   async function send(text: string) {
     const question = text.trim()
     if (!question || busy) return
     const controller = new AbortController()
     abort.current = controller
+    stickToBottom.current = true
     setError('')
     setInput('')
     setBusy(true)
@@ -43,7 +54,7 @@ export function ChatPage() {
     } catch (cause) {
       if (!controller.signal.aborted) {
         setError(cause instanceof Error ? cause.message : 'Something went wrong.')
-        setInput(question)
+        setInput((current) => (current === '' ? question : current))
       }
     } finally {
       // Remove the answer bubble if nothing arrived
@@ -66,7 +77,7 @@ export function ChatPage() {
 
   return (
     <section className="chat">
-      <div className="messages">
+      <div className="messages" ref={list} onScroll={onScroll}>
         {messages.length === 0 && (
           <div className="empty">
             <h1>What are you working on?</h1>
@@ -86,7 +97,14 @@ export function ChatPage() {
               message.text
             ) : message.text ? (
               // Images are blocked so that an answer cannot make the browser call other sites
-              <Markdown disallowedElements={['img']}>{message.text}</Markdown>
+              <Markdown
+                disallowedElements={['img']}
+                components={{
+                  a: ({ node: _node, ...props }) => <a {...props} target="_blank" rel="noreferrer noopener" />,
+                }}
+              >
+                {message.text}
+              </Markdown>
             ) : (
               <span className="muted">Thinking…</span>
             )}

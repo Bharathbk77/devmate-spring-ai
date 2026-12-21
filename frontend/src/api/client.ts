@@ -54,7 +54,14 @@ export async function streamChat(message: string, onChunk: (text: string) => voi
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader()
   let buffer = ''
   while (true) {
-    const { done, value } = await reader.read()
+    let readResult: ReadableStreamReadResult<string>
+    try {
+      readResult = await reader.read()
+    } catch (error) {
+      if (signal.aborted) throw error
+      throw new Error('Connection lost while receiving the answer. Please try again.')
+    }
+    const { done, value } = readResult
     if (done) return
     buffer += value
     // A network chunk can end in the middle of an event, so keep the last part for later
