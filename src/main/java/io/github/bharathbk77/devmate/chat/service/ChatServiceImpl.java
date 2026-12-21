@@ -1,5 +1,8 @@
 package io.github.bharathbk77.devmate.chat.service;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -19,6 +22,8 @@ import org.springframework.ai.session.SessionService;
 import org.springframework.ai.session.advisor.SessionAdvisors;
 import org.springframework.ai.session.compaction.TurnCountTrigger;
 import org.springframework.ai.session.compaction.WindowCompactionStrategy;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 
@@ -36,7 +41,10 @@ public class ChatServiceImpl implements ChatService {
 
 	private final List<Advisor> memory;
 
-	public ChatServiceImpl(ChatClient chatClient, SessionService sessionService, DocumentService documentService) {
+	private final String systemPrompt;
+
+	public ChatServiceImpl(ChatClient chatClient, SessionService sessionService, DocumentService documentService,
+			@Value("classpath:prompts/system.st") Resource systemPrompt) {
 		this.chatClient = chatClient;
 		this.sessionService = sessionService;
 		this.documentService = documentService;
@@ -45,6 +53,12 @@ public class ChatServiceImpl implements ChatService {
 		this.memory = SessionAdvisors.builder(sessionService)
 			.compaction(new TurnCountTrigger(10), WindowCompactionStrategy.builder().lastTurns(5).build())
 			.build();
+		try {
+			this.systemPrompt = systemPrompt.getContentAsString(StandardCharsets.UTF_8);
+		}
+		catch (IOException ex) {
+			throw new UncheckedIOException(ex);
+		}
 	}
 
 	@Override
@@ -96,16 +110,19 @@ public class ChatServiceImpl implements ChatService {
 	private ChatClient.ChatClientRequestSpec prompt(ChatRequest request, List<Document> docs) {
 		ChatClient.ChatClientRequestSpec spec = chatClient.prompt()
 			.advisors(memory)
-			.advisors(SessionAdvisors.session(request.conversationId().toString()));
+			.advisors(SessionAdvisors.session(request.conversationId().toString()))
+			.user(request.message());
 		if (!docs.isEmpty()) {
 			String context = docs.stream()
 				.map(doc -> "[" + doc.getMetadata().getOrDefault("source", "doc") + "]\n" + doc.getText())
 				.collect(Collectors.joining("\n\n"));
-			spec = spec.system(
-					"Use the following documentation excerpts when relevant, and cite their source names:\n\n"
-							+ context);
+			// Not part of the user message, because that is saved and shown in the history.
+			// system() replaces the default prompt, so the default is repeated here.
+			spec = spec.system(systemPrompt
+					+ "\n\nUse the following documentation excerpts when relevant, and cite their source names:\n\n"
+					+ context);
 		}
-		return spec.user(request.message());
+		return spec;
 	}
 
 	private static List<String> extractCitations(List<Document> docs) {
