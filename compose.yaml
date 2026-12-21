@@ -7,6 +7,8 @@ services:
       AI_PROVIDER: ${AI_PROVIDER:-ollama}
       OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3:8b}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      # Must not be empty, even with Ollama. See application.properties.
+      SPRING_AI_GOOGLE_GENAI_EMBEDDING_API_KEY: ${GEMINI_API_KEY:-not-set}
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-flash-latest}
       # Ollama runs on the Mac itself so that it can use the GPU
       OLLAMA_BASE_URL: http://host.docker.internal:11434
