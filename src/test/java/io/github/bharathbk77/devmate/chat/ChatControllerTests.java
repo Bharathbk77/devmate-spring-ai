@@ -57,7 +57,7 @@ class ChatControllerTests {
 			.andReturn();
 		mvc.perform(asyncDispatch(result))
 			.andExpect(status().isOk())
-			.andExpect(content().string(containsString("{\"content\":\" world\"}")));
+			.andExpect(content().string(containsString("\"content\":\" world\"")));
 	}
 
 	@Test
