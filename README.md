@@ -16,7 +16,17 @@ Or run the app in Docker, with Ollama still on the host:
 docker compose up --build
 ```
 
-## Try it
+With Docker, open http://localhost:8080 for the web UI.
+
+While changing the UI, keep the API on port 8080 and start the React dev server:
+
+```bash
+cd frontend
+npm install                # first time only
+npm run dev                # http://localhost:5173
+```
+
+## Try the API
 
 ```bash
 curl localhost:8080/api/chat -H 'Content-Type: application/json' -d '{"message":"What is a Java record?"}'
