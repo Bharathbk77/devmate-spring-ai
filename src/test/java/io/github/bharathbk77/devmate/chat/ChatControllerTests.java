@@ -1,6 +1,7 @@
 package io.github.bharathbk77.devmate.chat;
 
 import java.util.List;
+import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.messages.AssistantMessage;
@@ -15,11 +16,14 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Bean;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 import reactor.core.publisher.Flux;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -35,7 +39,7 @@ class ChatControllerTests {
 
 	@Test
 	void returnsAnswerAndSendsSystemPrompt() throws Exception {
-		mvc.perform(post("/api/chat").contentType(MediaType.APPLICATION_JSON).content("{\"message\":\"hi\"}"))
+		mvc.perform(post("/api/chat").contentType(MediaType.APPLICATION_JSON).content(body(UUID.randomUUID(), "hi")))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.content").value(containsString("You are DevMate")))
 			.andExpect(jsonPath("$.content").value(containsString("hi")));
@@ -44,7 +48,7 @@ class ChatControllerTests {
 	@Test
 	void streamsChunksWithSpacesPreserved() throws Exception {
 		var result = mvc
-			.perform(post("/api/chat/stream").contentType(MediaType.APPLICATION_JSON).content("{\"message\":\"hi\"}"))
+			.perform(post("/api/chat/stream").contentType(MediaType.APPLICATION_JSON).content(body(UUID.randomUUID(), "hi")))
 			.andReturn();
 		mvc.perform(asyncDispatch(result))
 			.andExpect(status().isOk())
@@ -53,7 +57,7 @@ class ChatControllerTests {
 
 	@Test
 	void rejectsBlankMessageWithProblemDetail() throws Exception {
-		mvc.perform(post("/api/chat").contentType(MediaType.APPLICATION_JSON).content("{\"message\":\" \"}"))
+		mvc.perform(post("/api/chat").contentType(MediaType.APPLICATION_JSON).content(body(UUID.randomUUID(), " ")))
 			.andExpect(status().isBadRequest())
 			.andExpect(jsonPath("$.title").value("Validation Error"))
 			.andExpect(jsonPath("$.errors.message").value("Message must not be blank"));
@@ -61,11 +65,57 @@ class ChatControllerTests {
 
 	@Test
 	void returnsBadGatewayWhenAiProviderFails() throws Exception {
-		mvc.perform(post("/api/chat").contentType(MediaType.APPLICATION_JSON).content("{\"message\":\"trigger-error\"}"))
+		mvc.perform(post("/api/chat").contentType(MediaType.APPLICATION_JSON).content(body(UUID.randomUUID(), "trigger-error")))
 			.andExpect(status().isBadGateway())
 			.andExpect(jsonPath("$.title").value("AI Provider Error"))
 			.andExpect(jsonPath("$.detail").value("The AI service is unavailable. Please try again."))
 			.andExpect(content().string(not(containsString("Simulated provider failure"))));
+	}
+
+	@Test
+	void remembersEarlierMessagesOfTheSameConversationOnly() throws Exception {
+		UUID conversation = UUID.randomUUID();
+		ask(conversation, "my name is Asha");
+		ask(conversation, "what is my name").andExpect(jsonPath("$.content").value(containsString("my name is Asha")));
+		ask(UUID.randomUUID(), "what is my name")
+			.andExpect(jsonPath("$.content").value(not(containsString("Asha"))));
+	}
+
+	@Test
+	void savesStreamedAnswerAndReturnsHistoryUntilDeleted() throws Exception {
+		UUID conversation = UUID.randomUUID();
+		var result = mvc
+			.perform(post("/api/chat/stream").contentType(MediaType.APPLICATION_JSON).content(body(conversation, "hi")))
+			.andReturn();
+		mvc.perform(asyncDispatch(result)).andExpect(status().isOk());
+
+		mvc.perform(get("/api/chat/{id}", conversation))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.length()").value(2))
+			.andExpect(jsonPath("$[0].role").value("user"))
+			.andExpect(jsonPath("$[0].text").value("hi"))
+			.andExpect(jsonPath("$[1].role").value("assistant"))
+			.andExpect(jsonPath("$[1].text").value("hello world"));
+
+		mvc.perform(delete("/api/chat/{id}", conversation)).andExpect(status().isNoContent());
+		mvc.perform(get("/api/chat/{id}", conversation)).andExpect(jsonPath("$.length()").value(0));
+	}
+
+	@Test
+	void rejectsMissingConversationId() throws Exception {
+		mvc.perform(post("/api/chat").contentType(MediaType.APPLICATION_JSON).content("{\"message\":\"hi\"}"))
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.errors.conversationId").value("Conversation id is required"));
+	}
+
+	private ResultActions ask(UUID conversation, String message) throws Exception {
+		return mvc
+			.perform(post("/api/chat").contentType(MediaType.APPLICATION_JSON).content(body(conversation, message)))
+			.andExpect(status().isOk());
+	}
+
+	private static String body(UUID conversation, String message) {
+		return "{\"conversationId\":\"" + conversation + "\",\"message\":\"" + message + "\"}";
 	}
 
 	@TestConfiguration
