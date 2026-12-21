@@ -47,7 +47,7 @@ public class DocumentServiceImpl implements DocumentService {
 	public List<Document> search(String query, int topK) {
 		try {
 			List<Document> results = vectorStore
-				.similaritySearch(SearchRequest.builder().query(query).topK(topK).build());
+				.similaritySearch(SearchRequest.builder().query(query).topK(topK).similarityThreshold(0.5).build());
 			return results != null ? results : List.of();
 		}
 		catch (RuntimeException ex) {

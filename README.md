@@ -7,6 +7,8 @@ An AI engineering assistant built with Java 21, Spring Boot 4.2 and Spring AI 2.
 ```bash
 ollama serve               # in its own terminal
 ollama pull qwen3:8b       # first time only
+ollama pull nomic-embed-text  # first time only, for document search
+docker compose up -d db    # PostgreSQL
 ./mvnw spring-boot:run
 ```
 
@@ -38,10 +40,21 @@ curl localhost:8080/api/tickets/analyze -H 'Content-Type: application/json' -d '
 
 Use the same `conversationId` (any UUID) to continue a conversation, and a new one to start fresh.
 
-## Where conversations are stored
+## Ask about your own documents
 
-- `./mvnw spring-boot:run`: in memory (H2), lost when the app stops.
-- `docker compose up`: in PostgreSQL, kept across restarts. `docker compose down -v` deletes the data.
+```bash
+curl localhost:8080/api/docs/upload -F 'file=@leave-policy.pdf'   # PDF, Word, Markdown, text...
+curl localhost:8080/api/docs                                      # list documents
+curl -X DELETE localhost:8080/api/docs/leave-policy.pdf           # delete one
+```
+
+Answers that use a document name it under `citations`. Ollama and Gemini embeddings are not compatible, so upload the documents again after switching provider.
+
+## Where data is stored
+
+Conversations and documents are stored in PostgreSQL with the pgvector extension.
+
+- Locally: the `db` service in `compose.yaml`. `docker compose down -v` deletes the data.
 - Anywhere else: set `SPRING_DATASOURCE_URL` (starting with `jdbc:postgresql://`), `SPRING_DATASOURCE_USERNAME` and `SPRING_DATASOURCE_PASSWORD`.
 
 ## Use Gemini instead
@@ -53,7 +66,7 @@ Copy `.env.example` to `.env`, set `AI_PROVIDER=google-genai` and `GEMINI_API_KE
 - [x] 1. Chat API, streaming, switchable models
 - [x] 2. Structured output
 - [x] 3. Conversations with the Session API
-- [ ] 4. RAG with pgvector and citations
+- [x] 4. RAG with pgvector and citations
 - [ ] 5. Tool calling with approval
 - [ ] 6. MCP server and client
 - [ ] 7. Agent patterns
