@@ -64,3 +64,84 @@ test('shows the bug analysis', async () => {
   expect(screen.getByText('App version')).toBeTruthy()
   expect(fetchStub).toHaveBeenCalledWith('/api/tickets/analyze', expect.objectContaining({ body: '{"report":"broken"}' }))
 })
+
+test('keeps new typing if the in-flight request fails', async () => {
+  let rejectFetch!: (reason?: unknown) => void
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(
+      () =>
+        new Promise<Response>((_resolve, reject) => {
+          rejectFetch = reject
+        }),
+    ),
+  )
+  render(<App />)
+  ask('first question')
+  fireEvent.change(screen.getByLabelText('Your question'), { target: { value: 'next draft' } })
+  rejectFetch(new TypeError('network error'))
+  expect(await screen.findByRole('alert')).toBeTruthy()
+  expect((screen.getByLabelText('Your question') as HTMLTextAreaElement).value).toBe('next draft')
+})
+
+test('opens links in AI answers in a new tab', async () => {
+  const encoder = new TextEncoder()
+  stubResponse(
+    new ReadableStream({
+      start(controller) {
+        controller.enqueue(encoder.encode('data:{"content":"See [Spring AI](https://spring.io)"}\n\n'))
+        controller.close()
+      },
+    }),
+  )
+  render(<App />)
+  ask('link test')
+  const link = await screen.findByRole('link', { name: 'Spring AI' })
+  expect(link.getAttribute('target')).toBe('_blank')
+  expect(link.getAttribute('rel')).toContain('noopener')
+})
+
+test('stops auto-scrolling when the user scrolls up mid-stream', async () => {
+  const scrollIntoView = vi.fn()
+  Element.prototype.scrollIntoView = scrollIntoView
+
+  const encoder = new TextEncoder()
+  let streamController!: ReadableStreamDefaultController<Uint8Array>
+  stubResponse(
+    new ReadableStream({
+      start(controller) {
+        streamController = controller
+      },
+    }),
+  )
+
+  const { container } = render(<App />)
+  ask('stream test')
+  const messagesEl = container.querySelector('.messages') as HTMLDivElement
+  Object.defineProperty(messagesEl, 'scrollHeight', { value: 1000, configurable: true })
+  Object.defineProperty(messagesEl, 'clientHeight', { value: 400, configurable: true })
+  Object.defineProperty(messagesEl, 'scrollTop', { value: 100, writable: true, configurable: true })
+
+  fireEvent.scroll(messagesEl)
+  scrollIntoView.mockClear()
+
+  streamController.enqueue(encoder.encode('data:{"content":"chunk"}\n\n'))
+  expect(await screen.findByText('chunk')).toBeTruthy()
+  expect(scrollIntoView).not.toHaveBeenCalled()
+  streamController.close()
+})
+
+test('shows a clear message when the stream drops mid-answer', async () => {
+  const encoder = new TextEncoder()
+  stubResponse(
+    new ReadableStream({
+      start(controller) {
+        controller.enqueue(encoder.encode('data:{"content":"partial"}\n\n'))
+        controller.error(new TypeError('network error'))
+      },
+    }),
+  )
+  render(<App />)
+  ask('drop test')
+  expect((await screen.findByRole('alert')).textContent).toBe('Connection lost while receiving the answer. Please try again.')
+})
