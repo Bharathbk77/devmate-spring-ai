@@ -6,6 +6,7 @@ afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
   window.location.hash = ''
+  localStorage.clear()
 })
 
 function stubResponse(body: BodyInit, status = 200) {
@@ -144,4 +145,17 @@ test('shows a clear message when the stream drops mid-answer', async () => {
   render(<App />)
   ask('drop test')
   expect((await screen.findByRole('alert')).textContent).toBe('Connection lost while receiving the answer. Please try again.')
+})
+
+test('restores the previous conversation, and New chat deletes it', async () => {
+  localStorage.setItem('devmate.conversationId', 'old-id')
+  const fetchStub = stubResponse(JSON.stringify([{ role: 'user', text: 'earlier question' }]))
+  render(<App />)
+  expect(await screen.findByText('earlier question')).toBeTruthy()
+  expect(fetchStub).toHaveBeenCalledWith('/api/chat/old-id', expect.anything())
+
+  fireEvent.click(screen.getByText('New chat'))
+  expect(screen.queryByText('earlier question')).toBeNull()
+  expect(localStorage.getItem('devmate.conversationId')).toBeNull()
+  expect(fetchStub).toHaveBeenLastCalledWith('/api/chat/old-id', { method: 'DELETE' })
 })

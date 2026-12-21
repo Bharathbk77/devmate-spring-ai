@@ -11,23 +11,24 @@ export interface TicketAnalysis {
   missingInformation: string[]
 }
 
+/** Matches the Java record ChatMessage. */
+export interface ChatMessage {
+  role: 'user' | 'assistant'
+  text: string
+}
+
 /** The parts of Spring's ProblemDetail that the UI shows. */
 interface ProblemDetail {
   detail?: string
   errors?: Record<string, string>
 }
 
-async function post(path: string, body: unknown, accept: string, signal?: AbortSignal): Promise<Response> {
+async function request(path: string, init: RequestInit): Promise<Response> {
   let response: Response
   try {
-    response = await fetch(path, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: accept },
-      body: JSON.stringify(body),
-      signal,
-    })
+    response = await fetch(path, init)
   } catch (error) {
-    if (signal?.aborted) throw error
+    if (init.signal?.aborted) throw error
     throw new Error('Cannot reach DevMate. Check that the server is running.')
   }
   if (!response.ok) {
@@ -36,6 +37,24 @@ async function post(path: string, body: unknown, accept: string, signal?: AbortS
     throw new Error(fieldErrors || problem.detail || `Request failed (${response.status})`)
   }
   return response
+}
+
+function post(path: string, body: unknown, accept: string, signal?: AbortSignal): Promise<Response> {
+  return request(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: accept },
+    body: JSON.stringify(body),
+    signal,
+  })
+}
+
+export async function loadHistory(conversationId: string): Promise<ChatMessage[]> {
+  const response = await request(`/api/chat/${conversationId}`, { headers: { Accept: 'application/json' } })
+  return response.json()
+}
+
+export async function deleteConversation(conversationId: string): Promise<void> {
+  await request(`/api/chat/${conversationId}`, { method: 'DELETE' })
 }
 
 export async function analyzeTicket(report: string): Promise<TicketAnalysis> {
@@ -47,8 +66,18 @@ export async function analyzeTicket(report: string): Promise<TicketAnalysis> {
  * Calls onChunk for each piece of the answer. The browser's EventSource only supports GET,
  * so the server-sent events are read from the response body instead.
  */
-export async function streamChat(message: string, onChunk: (text: string) => void, signal: AbortSignal) {
-  const response = await post('/api/chat/stream', { message }, 'text/event-stream, application/problem+json', signal)
+export async function streamChat(
+  conversationId: string,
+  message: string,
+  onChunk: (text: string) => void,
+  signal: AbortSignal,
+) {
+  const response = await post(
+    '/api/chat/stream',
+    { conversationId, message },
+    'text/event-stream, application/problem+json',
+    signal,
+  )
   if (!response.body) throw new Error('The server sent an empty response.')
 
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader()
