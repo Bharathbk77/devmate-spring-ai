@@ -1,6 +1,16 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import Markdown from 'react-markdown'
-import { deleteConversation, loadHistory, streamChat, type ChatMessage } from '../api/client'
+import {
+  deleteConversation,
+  deleteDocument,
+  listDocuments,
+  loadHistory,
+  streamChat,
+  uploadDocument,
+  uploadDocumentFile,
+  type ChatMessage,
+  type DocumentInfo,
+} from '../api/client'
 
 const STORAGE_KEY = 'devmate.conversationId'
 
@@ -11,6 +21,11 @@ export function ChatPage() {
   const [input, setInput] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [showDocs, setShowDocs] = useState(false)
+  const [docTitle, setDocTitle] = useState('')
+  const [docContent, setDocContent] = useState('')
+  const [docStatus, setDocStatus] = useState('')
+  const [docs, setDocs] = useState<DocumentInfo[]>([])
   // Kept in the browser, so a page refresh continues the same conversation
   const conversationId = useRef(localStorage.getItem(STORAGE_KEY))
   const abort = useRef<AbortController | null>(null)
@@ -65,10 +80,17 @@ export function ChatPage() {
       await streamChat(
         conversationId.current,
         question,
-        (chunk) =>
+        (chunk, citations) =>
           setMessages((all) => {
             const last = all[all.length - 1]
-            return [...all.slice(0, -1), { ...last, text: last.text + chunk }]
+            return [
+              ...all.slice(0, -1),
+              {
+                ...last,
+                text: last.text + chunk,
+                citations: citations?.length ? citations : last.citations,
+              },
+            ]
           }),
         controller.signal,
       )
@@ -96,12 +118,100 @@ export function ChatPage() {
     }
   }
 
+  async function refreshDocs() {
+    try {
+      setDocs(await listDocuments())
+    } catch {
+      // Ignore if backend is unavailable
+    }
+  }
+
+  async function onUploadDoc(event: FormEvent) {
+    event.preventDefault()
+    if (!docTitle.trim() || !docContent.trim()) return
+    setDocStatus('Indexing…')
+    try {
+      const info = await uploadDocument(docTitle.trim(), docContent.trim())
+      setDocStatus(`Indexed "${info.title}" (${info.chunks} chunks).`)
+      setDocTitle('')
+      setDocContent('')
+      void refreshDocs()
+    } catch (cause) {
+      setDocStatus(cause instanceof Error ? cause.message : 'Failed to index document.')
+    }
+  }
+
+  async function onFileSelected(file: File | undefined) {
+    if (!file) return
+    setDocStatus(`Indexing ${file.name}…`)
+    try {
+      const info = await uploadDocumentFile(file)
+      setDocStatus(`Indexed "${info.title}" (${info.chunks} chunks).`)
+      void refreshDocs()
+    } catch (cause) {
+      setDocStatus(cause instanceof Error ? cause.message : 'Failed to index file.')
+    }
+  }
+
+  async function onDeleteDoc(title: string) {
+    try {
+      await deleteDocument(title)
+      setDocs((all) => all.filter((d) => d.title !== title))
+      setDocStatus(`Deleted "${title}".`)
+    } catch (cause) {
+      setDocStatus(cause instanceof Error ? cause.message : 'Failed to delete document.')
+    }
+  }
+
   return (
     <section className="chat">
-      {messages.length > 0 && (
-        <div className="chat-actions">
+      <div className="chat-actions">
+        <button
+          type="button"
+          className="secondary"
+          onClick={() => {
+            const next = !showDocs
+            setShowDocs(next)
+            if (next) void refreshDocs()
+          }}
+        >
+          {showDocs ? 'Hide docs' : 'Add doc'}
+        </button>
+        {messages.length > 0 && (
           <button type="button" className="secondary" disabled={busy} onClick={newChat}>New chat</button>
-        </div>
+        )}
+      </div>
+      {showDocs && (
+        <form className="doc-form" onSubmit={(e) => void onUploadDoc(e)}>
+          <input
+            type="file"
+            onChange={(e) => void onFileSelected(e.target.files?.[0])}
+          />
+          <input
+            type="text"
+            placeholder="Or paste title (e.g. deploy.md)"
+            value={docTitle}
+            onChange={(e) => setDocTitle(e.target.value)}
+          />
+          <textarea
+            rows={3}
+            placeholder="Paste documentation text or markdown..."
+            value={docContent}
+            onChange={(e) => setDocContent(e.target.value)}
+          />
+          <button type="submit" disabled={!docTitle.trim() || !docContent.trim()}>Index document</button>
+          {docStatus && <p className="muted">{docStatus}</p>}
+          {docs.length > 0 && (
+            <ul className="doc-list">
+              {docs.map((doc) => (
+                <li key={doc.title}>
+                  <span>{doc.title} ({doc.chunks} chunks)</span>
+                  <button type="button" className="secondary" onClick={() => void onDeleteDoc(doc.title)}>Delete</button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </form>
       )}
       <div className="messages" ref={list} onScroll={onScroll}>
         {messages.length === 0 && (
@@ -123,14 +233,19 @@ export function ChatPage() {
               message.text
             ) : message.text ? (
               // Images are blocked so that an answer cannot make the browser call other sites
-              <Markdown
-                disallowedElements={['img']}
-                components={{
-                  a: ({ node: _node, ...props }) => <a {...props} target="_blank" rel="noreferrer noopener" />,
-                }}
-              >
-                {message.text}
-              </Markdown>
+              <>
+                <Markdown
+                  disallowedElements={['img']}
+                  components={{
+                    a: ({ node: _node, ...props }) => <a {...props} target="_blank" rel="noreferrer noopener" />,
+                  }}
+                >
+                  {message.text}
+                </Markdown>
+                {message.citations && message.citations.length > 0 && (
+                  <p className="citations">Sources: {message.citations.join(', ')}</p>
+                )}
+              </>
             ) : (
               <span className="muted">Thinking…</span>
             )}
