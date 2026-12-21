@@ -67,7 +67,7 @@ Copy `.env.example` to `.env`, set `AI_PROVIDER=google-genai` and `GEMINI_API_KE
 - [x] 2. Structured output
 - [x] 3. Conversations with the Session API
 - [x] 4. RAG with pgvector and citations
-- [ ] 5. Tool calling with approval
+- [x] 5. Tool calling with approval
 - [ ] 6. MCP server and client
 - [ ] 7. Agent patterns
 - [ ] 8. Image and voice
