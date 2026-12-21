@@ -13,6 +13,9 @@ import io.github.bharathbk77.devmate.chat.dto.ChatReply;
 import io.github.bharathbk77.devmate.chat.dto.ChatRequest;
 import io.github.bharathbk77.devmate.docs.service.DocumentService;
 import io.github.bharathbk77.devmate.exception.AiProviderException;
+import io.github.bharathbk77.devmate.tools.DevMateTools;
+import io.github.bharathbk77.devmate.tools.dto.PendingApproval;
+import io.github.bharathbk77.devmate.tools.service.ToolApprovalService;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.advisor.api.Advisor;
 import org.springframework.ai.chat.messages.MessageType;
@@ -39,15 +42,22 @@ public class ChatServiceImpl implements ChatService {
 
 	private final DocumentService documentService;
 
+	private final DevMateTools devMateTools;
+
+	private final ToolApprovalService approvalService;
+
 	private final List<Advisor> memory;
 
 	private final String systemPrompt;
 
 	public ChatServiceImpl(ChatClient chatClient, SessionService sessionService, DocumentService documentService,
+			DevMateTools devMateTools, ToolApprovalService approvalService,
 			@Value("classpath:prompts/system.st") Resource systemPrompt) {
 		this.chatClient = chatClient;
 		this.sessionService = sessionService;
 		this.documentService = documentService;
+		this.devMateTools = devMateTools;
+		this.approvalService = approvalService;
 		// After 10 questions the model is sent only the last 5 with their answers. This keeps
 		// prompts small. Older messages stay in the database and in history().
 		this.memory = SessionAdvisors.builder(sessionService)
@@ -69,7 +79,7 @@ public class ChatServiceImpl implements ChatService {
 			if (content == null) {
 				throw new AiProviderException("AI provider returned an empty response");
 			}
-			return new ChatReply(content, extractCitations(docs));
+			return new ChatReply(content, extractCitations(docs), approvalService.consumeCurrentApproval());
 		}
 		catch (AiProviderException ex) {
 			throw ex;
@@ -88,7 +98,13 @@ public class ChatServiceImpl implements ChatService {
 			.map(ChatReply::new)
 			.onErrorMap(RuntimeException.class,
 					ex -> ex instanceof AiProviderException ? ex : new AiProviderException(ex));
-		return citations.isEmpty() ? chunks : chunks.concatWithValues(new ChatReply("", citations));
+		return chunks.concatWith(Flux.defer(() -> {
+			PendingApproval approval = approvalService.consumeCurrentApproval();
+			if (citations.isEmpty() && approval == null) {
+				return Flux.empty();
+			}
+			return Flux.just(new ChatReply("", citations, approval));
+		}));
 	}
 
 	@Override
@@ -109,6 +125,7 @@ public class ChatServiceImpl implements ChatService {
 	/** The advisors load earlier messages before the call and save the new ones after it. */
 	private ChatClient.ChatClientRequestSpec prompt(ChatRequest request, List<Document> docs) {
 		ChatClient.ChatClientRequestSpec spec = chatClient.prompt()
+			.tools(devMateTools)
 			.advisors(memory)
 			.advisors(SessionAdvisors.session(request.conversationId().toString()))
 			.user(request.message());

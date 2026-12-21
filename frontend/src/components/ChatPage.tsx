@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import Markdown from 'react-markdown'
 import {
+  approveTool,
   deleteConversation,
   deleteDocument,
   listDocuments,
   loadHistory,
+  rejectTool,
   streamChat,
   uploadDocument,
   uploadDocumentFile,
@@ -80,7 +82,7 @@ export function ChatPage() {
       await streamChat(
         conversationId.current,
         question,
-        (chunk, citations) =>
+        (chunk, citations, pendingApproval) =>
           setMessages((all) => {
             const last = all[all.length - 1]
             return [
@@ -89,6 +91,7 @@ export function ChatPage() {
                 ...last,
                 text: last.text + chunk,
                 citations: citations?.length ? citations : last.citations,
+                pendingApproval: pendingApproval ?? last.pendingApproval,
               },
             ]
           }),
@@ -160,6 +163,18 @@ export function ChatPage() {
       setDocStatus(`Deleted "${title}".`)
     } catch (cause) {
       setDocStatus(cause instanceof Error ? cause.message : 'Failed to delete document.')
+    }
+  }
+
+  async function onApprovalDecision(index: number, id: string, approve: boolean) {
+    try {
+      const result = approve ? await approveTool(id) : await rejectTool(id)
+      setMessages((all) =>
+        all.map((msg, i) => (i === index ? { ...msg, pendingApproval: undefined, approvalStatus: result.message } : msg)),
+      )
+      if (approve && showDocs) void refreshDocs()
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Failed to process approval.')
     }
   }
 
@@ -245,6 +260,25 @@ export function ChatPage() {
                 {message.citations && message.citations.length > 0 && (
                   <p className="citations">Sources: {message.citations.join(', ')}</p>
                 )}
+                {message.pendingApproval && (
+                  <div className="approval-box">
+                    <p>{message.pendingApproval.description}</p>
+                    <button
+                      type="button"
+                      onClick={() => void onApprovalDecision(index, message.pendingApproval!.id, true)}
+                    >
+                      Approve
+                    </button>
+                    <button
+                      type="button"
+                      className="secondary"
+                      onClick={() => void onApprovalDecision(index, message.pendingApproval!.id, false)}
+                    >
+                      Reject
+                    </button>
+                  </div>
+                )}
+                {message.approvalStatus && <p className="muted">{message.approvalStatus}</p>}
               </>
             ) : (
               <span className="muted">Thinking…</span>
