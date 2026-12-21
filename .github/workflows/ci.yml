@@ -19,7 +19,7 @@ env:
   SEMGREP_IMAGE: semgrep/semgrep:1.189.0
 
 jobs:
-  # Stage 1: these three run in parallel
+  # Stage 1: these four run in parallel
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -39,6 +39,25 @@ jobs:
           path: target/*.jar
           retention-days: 1
 
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - name: Fail on high or critical npm vulnerabilities
+        run: npm audit --audit-level=high
+      - run: npm test
+      - run: npm run build
+
   secrets:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -55,7 +74,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Look for insecure code patterns
-        run: docker run --rm -v "$PWD:/src:ro" "$SEMGREP_IMAGE" semgrep scan --config p/java --config p/dockerfile --metrics=off --error /src
+        run: docker run --rm -v "$PWD:/src:ro" "$SEMGREP_IMAGE" semgrep scan --config p/java --config p/typescript --config p/react --config p/dockerfile --metrics=off --error /src
 
   # Stage 2: check every library packed inside the jar
   dependencies:
@@ -72,7 +91,7 @@ jobs:
 
   # Stage 3: only when everything above has passed
   build:
-    needs: [test, secrets, code-security, dependencies]
+    needs: [test, frontend, secrets, code-security, dependencies]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

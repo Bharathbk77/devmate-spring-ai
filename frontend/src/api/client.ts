@@ -1,0 +1,72 @@
+export type Severity = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL'
+
+/** Matches the Java record TicketAnalysis. */
+export interface TicketAnalysis {
+  title: string
+  category: string
+  severity: Severity
+  summary: string
+  possibleCause: string
+  suggestedFix: string
+  missingInformation: string[]
+}
+
+/** The parts of Spring's ProblemDetail that the UI shows. */
+interface ProblemDetail {
+  detail?: string
+  errors?: Record<string, string>
+}
+
+async function post(path: string, body: unknown, accept: string, signal?: AbortSignal): Promise<Response> {
+  let response: Response
+  try {
+    response = await fetch(path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: accept },
+      body: JSON.stringify(body),
+      signal,
+    })
+  } catch (error) {
+    if (signal?.aborted) throw error
+    throw new Error('Cannot reach DevMate. Check that the server is running.')
+  }
+  if (!response.ok) {
+    const problem: ProblemDetail = await response.json().catch(() => ({}))
+    const fieldErrors = Object.values(problem.errors ?? {}).join('. ')
+    throw new Error(fieldErrors || problem.detail || `Request failed (${response.status})`)
+  }
+  return response
+}
+
+export async function analyzeTicket(report: string): Promise<TicketAnalysis> {
+  const response = await post('/api/tickets/analyze', { report }, 'application/json')
+  return response.json()
+}
+
+/**
+ * Calls onChunk for each piece of the answer. The browser's EventSource only supports GET,
+ * so the server-sent events are read from the response body instead.
+ */
+export async function streamChat(message: string, onChunk: (text: string) => void, signal: AbortSignal) {
+  const response = await post('/api/chat/stream', { message }, 'text/event-stream, application/problem+json', signal)
+  if (!response.body) throw new Error('The server sent an empty response.')
+
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader()
+  let buffer = ''
+  while (true) {
+    const { done, value } = await reader.read()
+    if (done) return
+    buffer += value
+    // A network chunk can end in the middle of an event, so keep the last part for later
+    const events = buffer.split('\n\n')
+    buffer = events.pop() ?? ''
+    for (const event of events) {
+      const data = event
+        .split('\n')
+        .filter((line) => line.startsWith('data:'))
+        .map((line) => line.slice(5))
+        .join('\n')
+      if (data) onChunk((JSON.parse(data) as { content: string }).content)
+    }
+  }
+}
