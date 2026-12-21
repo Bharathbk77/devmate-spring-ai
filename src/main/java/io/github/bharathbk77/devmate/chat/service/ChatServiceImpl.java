@@ -1,15 +1,19 @@
 package io.github.bharathbk77.devmate.chat.service;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import io.github.bharathbk77.devmate.chat.dto.ChatMessage;
 import io.github.bharathbk77.devmate.chat.dto.ChatReply;
 import io.github.bharathbk77.devmate.chat.dto.ChatRequest;
+import io.github.bharathbk77.devmate.docs.service.DocumentService;
 import io.github.bharathbk77.devmate.exception.AiProviderException;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.advisor.api.Advisor;
 import org.springframework.ai.chat.messages.MessageType;
+import org.springframework.ai.document.Document;
 import org.springframework.ai.session.SessionEvent;
 import org.springframework.ai.session.SessionService;
 import org.springframework.ai.session.advisor.SessionAdvisors;
@@ -28,11 +32,14 @@ public class ChatServiceImpl implements ChatService {
 
 	private final SessionService sessionService;
 
+	private final DocumentService documentService;
+
 	private final List<Advisor> memory;
 
-	public ChatServiceImpl(ChatClient chatClient, SessionService sessionService) {
+	public ChatServiceImpl(ChatClient chatClient, SessionService sessionService, DocumentService documentService) {
 		this.chatClient = chatClient;
 		this.sessionService = sessionService;
+		this.documentService = documentService;
 		// After 10 questions the model is sent only the last 5 with their answers. This keeps
 		// prompts small. Older messages stay in the database and in history().
 		this.memory = SessionAdvisors.builder(sessionService)
@@ -43,11 +50,12 @@ public class ChatServiceImpl implements ChatService {
 	@Override
 	public ChatReply chat(ChatRequest request) {
 		try {
-			String content = prompt(request).call().content();
+			List<Document> docs = documentService.search(request.message(), 4);
+			String content = prompt(request, docs).call().content();
 			if (content == null) {
 				throw new AiProviderException("AI provider returned an empty response");
 			}
-			return new ChatReply(content);
+			return new ChatReply(content, extractCitations(docs));
 		}
 		catch (AiProviderException ex) {
 			throw ex;
@@ -59,11 +67,14 @@ public class ChatServiceImpl implements ChatService {
 
 	@Override
 	public Flux<ChatReply> stream(ChatRequest request) {
-		return prompt(request).stream()
+		List<Document> docs = documentService.search(request.message(), 4);
+		List<String> citations = extractCitations(docs);
+		Flux<ChatReply> chunks = prompt(request, docs).stream()
 			.content()
 			.map(ChatReply::new)
 			.onErrorMap(RuntimeException.class,
 					ex -> ex instanceof AiProviderException ? ex : new AiProviderException(ex));
+		return citations.isEmpty() ? chunks : chunks.concatWithValues(new ChatReply("", citations));
 	}
 
 	@Override
@@ -82,11 +93,28 @@ public class ChatServiceImpl implements ChatService {
 	}
 
 	/** The advisors load earlier messages before the call and save the new ones after it. */
-	private ChatClient.ChatClientRequestSpec prompt(ChatRequest request) {
-		return chatClient.prompt()
+	private ChatClient.ChatClientRequestSpec prompt(ChatRequest request, List<Document> docs) {
+		ChatClient.ChatClientRequestSpec spec = chatClient.prompt()
 			.advisors(memory)
-			.advisors(SessionAdvisors.session(request.conversationId().toString()))
-			.user(request.message());
+			.advisors(SessionAdvisors.session(request.conversationId().toString()));
+		if (!docs.isEmpty()) {
+			String context = docs.stream()
+				.map(doc -> "[" + doc.getMetadata().getOrDefault("source", "doc") + "]\n" + doc.getText())
+				.collect(Collectors.joining("\n\n"));
+			spec = spec.system(
+					"Use the following documentation excerpts when relevant, and cite their source names:\n\n"
+							+ context);
+		}
+		return spec.user(request.message());
+	}
+
+	private static List<String> extractCitations(List<Document> docs) {
+		return docs.stream()
+			.map(doc -> doc.getMetadata().get("source"))
+			.filter(Objects::nonNull)
+			.map(Object::toString)
+			.distinct()
+			.toList();
 	}
 
 	private static boolean isVisible(SessionEvent event) {

@@ -11,12 +11,14 @@ import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
 import org.springframework.ai.chat.prompt.Prompt;
+import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Bean;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
@@ -35,6 +37,10 @@ class TicketControllerTests {
 			"possibleCause":"Possibly a null cart.","suggestedFix":"Check the cart lookup.","missingInformation":["App version"]}""";
 
 	private static final String NO_SEVERITY = COMPLETE.replace("\"severity\":\"HIGH\",", "");
+
+	/** Tickets do not use documents, but the application needs a vector store to start. */
+	@MockitoBean
+	VectorStore vectorStore;
 
 	@Autowired
 	MockMvc mvc;
