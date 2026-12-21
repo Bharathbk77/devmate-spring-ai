@@ -116,14 +116,19 @@ class ChatControllerTests {
 	@Test
 	void uploadsDocumentCitesRelevantAnswerSkipsUnrelatedAndDeletes() throws Exception {
 		mvc.perform(post("/api/docs").contentType(MediaType.APPLICATION_JSON)
-			.content("{\"title\":\"leave-policy.md\",\"content\":\"Employees get 24 paid leaves per year.\"}"))
+			.content("{\"title\":\"leave-policy.md\",\"content\":\"Employees get 24 paid leaves per year. {code}\"}"))
 			.andExpect(status().isCreated())
 			.andExpect(jsonPath("$.title").value("leave-policy.md"));
 
 		UUID conversation = UUID.randomUUID();
 		ask(conversation, "How many paid leaves?")
 			.andExpect(jsonPath("$.content").value(containsString("You are DevMate")))
+			.andExpect(jsonPath("$.content").value(containsString("24 paid leaves per year. {code}")))
 			.andExpect(jsonPath("$.citations[0]").value("leave-policy.md"));
+
+		// The saved question must not contain the document text
+		mvc.perform(get("/api/chat/{id}", conversation))
+			.andExpect(jsonPath("$[0].text").value("How many paid leaves?"));
 
 		ask(conversation, "What is a Java record?")
 			.andExpect(jsonPath("$.citations.length()").value(0));
