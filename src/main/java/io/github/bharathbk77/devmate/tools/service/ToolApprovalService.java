@@ -3,6 +3,7 @@ package io.github.bharathbk77.devmate.tools.service;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 
 import io.github.bharathbk77.devmate.tools.dto.ApprovalResult;
@@ -22,20 +23,18 @@ public class ToolApprovalService {
 
 	private final Map<UUID, Entry> pending = new ConcurrentHashMap<>();
 
-	private final ThreadLocal<PendingApproval> currentRequestApproval = new ThreadLocal<>();
+	private final AtomicReference<PendingApproval> latestApproval = new AtomicReference<>();
 
 	public PendingApproval register(String toolName, String description, Supplier<String> action) {
 		UUID id = UUID.randomUUID();
 		PendingApproval approval = new PendingApproval(id, toolName, description);
 		pending.put(id, new Entry(approval, action));
-		currentRequestApproval.set(approval);
+		latestApproval.set(approval);
 		return approval;
 	}
 
 	public PendingApproval consumeCurrentApproval() {
-		PendingApproval approval = currentRequestApproval.get();
-		currentRequestApproval.remove();
-		return approval;
+		return latestApproval.getAndSet(null);
 	}
 
 	public ApprovalResult approve(UUID id) {
