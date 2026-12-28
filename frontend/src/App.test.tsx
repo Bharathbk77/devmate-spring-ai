@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import { App } from './App'
 
@@ -83,6 +83,63 @@ test('shows the findings and the fix that was not approved', async () => {
   expect(screen.getByText(/Not approved by the checker agent/)).toBeTruthy()
   expect(screen.getByText(/Close the statement/)).toBeTruthy()
   expect(fetchStub).toHaveBeenCalledWith('/api/reviews', expect.objectContaining({ body: '{"code":"query()"}' }))
+})
+
+test('sends the image with the question and shows the answer', async () => {
+  vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:preview', revokeObjectURL: () => {} }))
+  const fetchStub = stubResponse(JSON.stringify({ content: 'A null pointer' }))
+  window.location.hash = '#image'
+  render(<App />)
+  const image = new File(['png'], 'error.png', { type: 'image/png' })
+  fireEvent.change(screen.getByLabelText(/Choose a screenshot/), { target: { files: [image] } })
+  fireEvent.click(screen.getByText('Ask'))
+  expect(await screen.findByText('A null pointer')).toBeTruthy()
+  const [path, init] = fetchStub.mock.calls[0] as unknown as [string, RequestInit]
+  expect(path).toBe('/api/images/ask')
+  expect((init.body as FormData).get('image')).toBeTruthy()
+  expect((init.body as FormData).get('question')).toContain('What does this error mean')
+})
+
+test('adds spoken words to the question', () => {
+  let recognition!: { onresult: (event: unknown) => void; onend: () => void }
+  vi.stubGlobal(
+    'webkitSpeechRecognition',
+    class {
+      constructor() {
+        recognition = this as unknown as typeof recognition
+      }
+      start() {}
+      stop() {}
+      abort() {}
+    },
+  )
+  render(<App />)
+  fireEvent.change(screen.getByLabelText('Your question'), { target: { value: 'Explain' } })
+  fireEvent.click(screen.getByText('Speak'))
+  act(() => {
+    recognition.onresult({ results: [[{ transcript: 'Java records' }]] })
+    recognition.onend()
+  })
+  expect((screen.getByLabelText('Your question') as HTMLTextAreaElement).value).toBe('Explain Java records')
+  expect(screen.getByText('Speak')).toBeTruthy()
+})
+
+test('reads an answer aloud without its code', async () => {
+  const speak = vi.fn()
+  vi.stubGlobal('speechSynthesis', { speak, cancel: vi.fn() })
+  vi.stubGlobal(
+    'SpeechSynthesisUtterance',
+    class {
+      constructor(public text: string) {}
+    },
+  )
+  localStorage.setItem('devmate.conversationId', 'old-id')
+  stubResponse(JSON.stringify([{ role: 'assistant', text: 'Use **this**:\n```java\nint secret = 1;\n```' }]))
+  render(<App />)
+  fireEvent.click(await screen.findByText('Read aloud'))
+  expect(speak.mock.calls[0][0].text).toContain('Use this')
+  expect(speak.mock.calls[0][0].text).not.toContain('secret')
+  expect(screen.getByText('Stop reading')).toBeTruthy()
 })
 
 test('keeps new typing if the in-flight request fails', async () => {
