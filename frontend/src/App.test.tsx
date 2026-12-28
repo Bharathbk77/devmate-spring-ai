@@ -66,6 +66,25 @@ test('shows the bug analysis', async () => {
   expect(fetchStub).toHaveBeenCalledWith('/api/tickets/analyze', expect.objectContaining({ body: '{"report":"broken"}' }))
 })
 
+test('shows the findings and the fix that was not approved', async () => {
+  const fetchStub = stubResponse(
+    JSON.stringify({
+      bugs: [],
+      security: [{ severity: 'CRITICAL', title: 'SQL injection', problem: 'The name is added to the query.' }],
+      fix: { code: 'fixed code', explanation: 'Uses parameters.', approved: false, feedback: 'Close the statement', attempts: 2 },
+    }),
+  )
+  window.location.hash = '#review'
+  render(<App />)
+  fireEvent.change(screen.getByLabelText(/Paste a class/), { target: { value: 'query()' } })
+  fireEvent.click(screen.getByText('Review'))
+  expect(await screen.findByText(/SQL injection/)).toBeTruthy()
+  expect(screen.getByText('fixed code')).toBeTruthy()
+  expect(screen.getByText(/Not approved by the checker agent/)).toBeTruthy()
+  expect(screen.getByText(/Close the statement/)).toBeTruthy()
+  expect(fetchStub).toHaveBeenCalledWith('/api/reviews', expect.objectContaining({ body: '{"code":"query()"}' }))
+})
+
 test('keeps new typing if the in-flight request fails', async () => {
   let rejectFetch!: (reason?: unknown) => void
   vi.stubGlobal(

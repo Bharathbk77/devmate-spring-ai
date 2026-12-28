@@ -72,6 +72,19 @@ Only tools that the other server marks as read-only are used. Connect only to se
 
 Set `GMAIL_USERNAME` and `GMAIL_APP_PASSWORD` as environment variables before starting the app. Never write them in a file that is committed. The chat has no login, so do not set them on a public server.
 
+## Review code with agents
+
+```bash
+curl localhost:8080/api/reviews -H 'Content-Type: application/json' -d '{"code":"String n = null; return n.length();"}'
+```
+
+Or open the Code review page in the web UI. Two agent patterns work together:
+
+1. **Parallelization:** a bug reviewer and a security reviewer read the code at the same time.
+2. **Evaluator-optimizer:** a fixer corrects the code and a checker approves it or sends it back, for at most two attempts.
+
+One review usually needs 2 to 6 model calls, so it can take a few minutes with a local model. The code is never run.
+
 ## Where data is stored
 
 Conversations and documents are stored in PostgreSQL with the pgvector extension.
@@ -91,6 +104,6 @@ Copy `.env.example` to `.env`, set `AI_PROVIDER=google-genai` and `GEMINI_API_KE
 - [x] 4. RAG with pgvector and citations
 - [x] 5. Tool calling with approval
 - [x] 6. MCP server and client
-- [ ] 7. Agent patterns
+- [x] 7. Agent patterns
 - [ ] 8. Image and voice
 - [ ] 9. Evaluation, guardrails and observability
