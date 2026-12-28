@@ -13,6 +13,7 @@ import {
   type ChatMessage,
   type DocumentInfo,
 } from '../api/client'
+import { MicButton, ReadAloudButton } from './VoiceButtons'
 
 const STORAGE_KEY = 'devmate.conversationId'
 
@@ -257,6 +258,7 @@ export function ChatPage() {
                 >
                   {message.text}
                 </Markdown>
+                {!(busy && index === messages.length - 1) && <ReadAloudButton text={message.text} />}
                 {message.citations && message.citations.length > 0 && (
                   <p className="citations">Sources: {message.citations.join(', ')}</p>
                 )}
@@ -299,6 +301,10 @@ export function ChatPage() {
           value={input}
           onChange={(event) => setInput(event.target.value)}
           onKeyDown={onKeyDown}
+        />
+        <MicButton
+          onText={(text) => setInput((current) => (current.trim() ? `${current.trim()} ${text}` : text))}
+          onError={setError}
         />
         {busy ? (
           <button type="button" onClick={() => abort.current?.abort()}>Stop</button>

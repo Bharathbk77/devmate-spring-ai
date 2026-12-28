@@ -6,6 +6,7 @@ services:
     environment:
       AI_PROVIDER: ${AI_PROVIDER:-ollama}
       OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3:8b}
+      OLLAMA_VISION_MODEL: ${OLLAMA_VISION_MODEL:-qwen3-vl:8b}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       # Must not be empty, even with Ollama. See application.properties.
       SPRING_AI_GOOGLE_GENAI_EMBEDDING_API_KEY: ${GEMINI_API_KEY:-not-set}
