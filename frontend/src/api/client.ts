@@ -134,6 +134,14 @@ export async function reviewCode(code: string): Promise<CodeReview> {
   return response.json()
 }
 
+export async function askAboutImage(image: File, question: string): Promise<{ content: string }> {
+  const formData = new FormData()
+  formData.append('image', image)
+  formData.append('question', question)
+  const response = await request('/api/images/ask', { method: 'POST', body: formData })
+  return response.json()
+}
+
 /**
  * Calls onChunk for each piece of the answer. The browser's EventSource only supports GET,
  * so the server-sent events are read from the response body instead.
