@@ -50,6 +50,28 @@ curl -X DELETE localhost:8080/api/docs/leave-policy.pdf           # delete one
 
 Answers that use a document name it under `citations`. Ollama and Gemini embeddings are not compatible, so upload the documents again after switching provider.
 
+## Connect other AI apps with MCP
+
+DevMate is an MCP server at `http://localhost:8080/mcp`. It offers three read-only tools: `get_current_time`, `list_documents` and `search_documents`. For example, in Claude Code:
+
+```bash
+claude mcp add --transport http devmate http://localhost:8080/mcp
+```
+
+The endpoint has no login, so anyone who can reach it can search your documents. Set `MCP_SERVER_ENABLED=false` to turn it off.
+
+DevMate is also an MCP client, so its chat can use the tools of another MCP server:
+
+```bash
+MCP_CLIENT_ENABLED=true MCP_SERVER_URL=http://localhost:8081 ./mvnw spring-boot:run
+```
+
+Only tools that the other server marks as read-only are used. Connect only to servers you trust.
+
+## Use Gmail
+
+Set `GMAIL_USERNAME` and `GMAIL_APP_PASSWORD` as environment variables before starting the app. Never write them in a file that is committed. The chat has no login, so do not set them on a public server.
+
 ## Where data is stored
 
 Conversations and documents are stored in PostgreSQL with the pgvector extension.
@@ -68,7 +90,7 @@ Copy `.env.example` to `.env`, set `AI_PROVIDER=google-genai` and `GEMINI_API_KE
 - [x] 3. Conversations with the Session API
 - [x] 4. RAG with pgvector and citations
 - [x] 5. Tool calling with approval
-- [ ] 6. MCP server and client
+- [x] 6. MCP server and client
 - [ ] 7. Agent patterns
 - [ ] 8. Image and voice
 - [ ] 9. Evaluation, guardrails and observability

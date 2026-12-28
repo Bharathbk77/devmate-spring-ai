@@ -17,7 +17,7 @@
 		<java.version>21</java.version>
 		<spring-ai.version>2.1.0</spring-ai.version>
 		<!-- Security fixes newer than the Spring defaults. Remove once Spring catches up. -->
-		<tomcat.version>11.0.29</tomcat.version>
+		<tomcat.version>11.0.30</tomcat.version>
 		<guava.version>33.7.2-android</guava.version>
 		<jsoup.version>1.23.2</jsoup.version>
 	</properties>
@@ -61,6 +61,14 @@
 		<dependency>
 			<groupId>org.springframework.ai</groupId>
 			<artifactId>spring-ai-tika-document-reader</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.ai</groupId>
+			<artifactId>spring-ai-starter-mcp-server-webmvc</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.ai</groupId>
+			<artifactId>spring-ai-starter-mcp-client</artifactId>
 		</dependency>
 		<!-- In-memory database, only for tests -->
 		<dependency>

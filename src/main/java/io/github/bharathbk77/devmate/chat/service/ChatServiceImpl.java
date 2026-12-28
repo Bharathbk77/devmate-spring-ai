@@ -13,6 +13,7 @@ import io.github.bharathbk77.devmate.chat.dto.ChatReply;
 import io.github.bharathbk77.devmate.chat.dto.ChatRequest;
 import io.github.bharathbk77.devmate.docs.service.DocumentService;
 import io.github.bharathbk77.devmate.exception.AiProviderException;
+import io.github.bharathbk77.devmate.mcp.McpClientTools;
 import io.github.bharathbk77.devmate.tools.DevMateTools;
 import io.github.bharathbk77.devmate.tools.dto.PendingApproval;
 import io.github.bharathbk77.devmate.tools.service.ToolApprovalService;
@@ -44,6 +45,8 @@ public class ChatServiceImpl implements ChatService {
 
 	private final DevMateTools devMateTools;
 
+	private final McpClientTools mcpClientTools;
+
 	private final ToolApprovalService approvalService;
 
 	private final List<Advisor> memory;
@@ -51,12 +54,13 @@ public class ChatServiceImpl implements ChatService {
 	private final String systemPrompt;
 
 	public ChatServiceImpl(ChatClient chatClient, SessionService sessionService, DocumentService documentService,
-			DevMateTools devMateTools, ToolApprovalService approvalService,
+			DevMateTools devMateTools, McpClientTools mcpClientTools, ToolApprovalService approvalService,
 			@Value("classpath:prompts/system.st") Resource systemPrompt) {
 		this.chatClient = chatClient;
 		this.sessionService = sessionService;
 		this.documentService = documentService;
 		this.devMateTools = devMateTools;
+		this.mcpClientTools = mcpClientTools;
 		this.approvalService = approvalService;
 		// After 10 questions the model is sent only the last 5 with their answers. This keeps
 		// prompts small. Older messages stay in the database and in history().
@@ -126,6 +130,7 @@ public class ChatServiceImpl implements ChatService {
 	private ChatClient.ChatClientRequestSpec prompt(ChatRequest request, List<Document> docs) {
 		ChatClient.ChatClientRequestSpec spec = chatClient.prompt()
 			.tools(devMateTools)
+			.tools(mcpClientTools.list())
 			.advisors(memory)
 			.advisors(SessionAdvisors.session(request.conversationId().toString()))
 			.user(request.message());
