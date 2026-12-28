@@ -11,6 +11,20 @@ export interface TicketAnalysis {
   missingInformation: string[]
 }
 
+/** Matches the Java record Finding. */
+export interface Finding {
+  severity: Severity
+  title: string
+  problem: string
+}
+
+/** Matches the Java record CodeReview. */
+export interface CodeReview {
+  bugs: Finding[]
+  security: Finding[]
+  fix: { code: string; explanation: string; approved: boolean; feedback: string; attempts: number } | null
+}
+
 /** Matches the Java record PendingApproval. */
 export interface PendingApproval {
   id: string
@@ -112,6 +126,11 @@ export async function rejectTool(id: string): Promise<ApprovalResult> {
 
 export async function analyzeTicket(report: string): Promise<TicketAnalysis> {
   const response = await post('/api/tickets/analyze', { report }, 'application/json')
+  return response.json()
+}
+
+export async function reviewCode(code: string): Promise<CodeReview> {
+  const response = await post('/api/reviews', { code }, 'application/json')
   return response.json()
 }
 
