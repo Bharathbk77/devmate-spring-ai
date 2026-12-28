@@ -48,7 +48,7 @@ class ChatController {
 		return chatService.stream(request);
 	}
 
-	/** There is no login yet: whoever knows the random id can read the conversation. */
+	/** All conversations belong to the one user who can log in. */
 	@GetMapping("/{conversationId}")
 	List<ChatMessage> history(@PathVariable UUID conversationId) {
 		return chatService.history(conversationId);

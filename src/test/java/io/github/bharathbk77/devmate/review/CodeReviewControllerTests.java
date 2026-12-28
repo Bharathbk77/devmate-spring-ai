@@ -24,6 +24,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Bean;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
@@ -35,6 +36,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /** Uses a scripted model, so the tests need neither Ollama nor an API key. */
 @SpringBootTest(properties = "spring.ai.model.chat=none")
 @AutoConfigureMockMvc
+@WithMockUser
 class CodeReviewControllerTests {
 
 	private static final String NOTHING = "{\"findings\":[]}";

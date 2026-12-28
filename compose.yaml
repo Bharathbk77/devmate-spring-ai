@@ -4,6 +4,9 @@ services:
     ports:
       - "8080:8080"
     environment:
+      APP_USERNAME: ${APP_USERNAME:-devmate}
+      # Without a password, look for the generated one in the log
+      APP_PASSWORD: ${APP_PASSWORD:-}
       AI_PROVIDER: ${AI_PROVIDER:-ollama}
       OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3:8b}
       OLLAMA_VISION_MODEL: ${OLLAMA_VISION_MODEL:-qwen3-vl:8b}

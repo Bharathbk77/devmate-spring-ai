@@ -10,6 +10,7 @@ ollama pull qwen3:8b       # first time only
 ollama pull nomic-embed-text  # first time only, for document search
 ollama pull qwen3-vl:8b    # first time only, for questions about images (6 GB)
 docker compose up -d db    # PostgreSQL
+export APP_PASSWORD='choose-a-password'
 ./mvnw spring-boot:run
 ```
 
@@ -29,14 +30,25 @@ npm install                # first time only
 npm run dev                # http://localhost:5173
 ```
 
+## Login
+
+One username and password protect the UI, the API and `/mcp`. Your browser asks for them.
+
+- `APP_USERNAME`: `devmate` by default.
+- `APP_PASSWORD`: always set a long, random one on a server. If it is empty, a new password is created at each start and written to the log.
+
+Only `/actuator/health` works without a login. Use HTTPS on a server, because the password is sent with each request.
+
 ## Try the API
 
+`curl` asks for the password.
+
 ```bash
-curl localhost:8080/api/chat -H 'Content-Type: application/json' -d '{"conversationId":"7b0c1f8e-2f4a-4c1b-9d53-0a6f5f0f2a11","message":"What is a Java record?"}'
-curl -N localhost:8080/api/chat/stream -H 'Content-Type: application/json' -d '{"conversationId":"7b0c1f8e-2f4a-4c1b-9d53-0a6f5f0f2a11","message":"Show me an example of one"}'
-curl localhost:8080/api/chat/7b0c1f8e-2f4a-4c1b-9d53-0a6f5f0f2a11            # read the conversation
-curl -X DELETE localhost:8080/api/chat/7b0c1f8e-2f4a-4c1b-9d53-0a6f5f0f2a11  # delete it
-curl localhost:8080/api/tickets/analyze -H 'Content-Type: application/json' -d '{"report":"Checkout returns 500 since the last release"}'
+curl -u devmate localhost:8080/api/chat -H 'Content-Type: application/json' -d '{"conversationId":"7b0c1f8e-2f4a-4c1b-9d53-0a6f5f0f2a11","message":"What is a Java record?"}'
+curl -u devmate -N localhost:8080/api/chat/stream -H 'Content-Type: application/json' -d '{"conversationId":"7b0c1f8e-2f4a-4c1b-9d53-0a6f5f0f2a11","message":"Show me an example of one"}'
+curl -u devmate localhost:8080/api/chat/7b0c1f8e-2f4a-4c1b-9d53-0a6f5f0f2a11            # read the conversation
+curl -u devmate -X DELETE localhost:8080/api/chat/7b0c1f8e-2f4a-4c1b-9d53-0a6f5f0f2a11  # delete it
+curl -u devmate localhost:8080/api/tickets/analyze -H 'Content-Type: application/json' -d '{"report":"Checkout returns 500 since the last release"}'
 ```
 
 Use the same `conversationId` (any UUID) to continue a conversation, and a new one to start fresh.
@@ -44,9 +56,9 @@ Use the same `conversationId` (any UUID) to continue a conversation, and a new o
 ## Ask about your own documents
 
 ```bash
-curl localhost:8080/api/docs/upload -F 'file=@leave-policy.pdf'   # PDF, Word, Markdown, text...
-curl localhost:8080/api/docs                                      # list documents
-curl -X DELETE localhost:8080/api/docs/leave-policy.pdf           # delete one
+curl -u devmate localhost:8080/api/docs/upload -F 'file=@leave-policy.pdf'   # PDF, Word, Markdown, text...
+curl -u devmate localhost:8080/api/docs                                      # list documents
+curl -u devmate -X DELETE localhost:8080/api/docs/leave-policy.pdf           # delete one
 ```
 
 Answers that use a document name it under `citations`. Ollama and Gemini embeddings are not compatible, so upload the documents again after switching provider.
@@ -56,10 +68,11 @@ Answers that use a document name it under `citations`. Ollama and Gemini embeddi
 DevMate is an MCP server at `http://localhost:8080/mcp`. It offers three read-only tools: `get_current_time`, `list_documents` and `search_documents`. For example, in Claude Code:
 
 ```bash
-claude mcp add --transport http devmate http://localhost:8080/mcp
+claude mcp add --transport http devmate http://localhost:8080/mcp \
+  --header "Authorization: Basic $(printf 'devmate:%s' "$APP_PASSWORD" | base64)"
 ```
 
-The endpoint has no login, so anyone who can reach it can search your documents. Set `MCP_SERVER_ENABLED=false` to turn it off.
+Set `MCP_SERVER_ENABLED=false` to turn it off.
 
 DevMate is also an MCP client, so its chat can use the tools of another MCP server:
 
@@ -67,16 +80,16 @@ DevMate is also an MCP client, so its chat can use the tools of another MCP serv
 MCP_CLIENT_ENABLED=true MCP_SERVER_URL=http://localhost:8081 ./mvnw spring-boot:run
 ```
 
-Only tools that the other server marks as read-only are used. Connect only to servers you trust.
+Only tools that the other server marks as read-only are used. Connect only to servers you trust. Servers that need a login, including another DevMate, are not supported yet.
 
 ## Use Gmail
 
-Set `GMAIL_USERNAME` and `GMAIL_APP_PASSWORD` as environment variables before starting the app. Never write them in a file that is committed. The chat has no login, so do not set them on a public server.
+Set `GMAIL_USERNAME` and `GMAIL_APP_PASSWORD` as environment variables before starting the app. Never write them in a file that is committed. Anyone with the DevMate login can then read your mail through the chat.
 
 ## Review code with agents
 
 ```bash
-curl localhost:8080/api/reviews -H 'Content-Type: application/json' -d '{"code":"String n = null; return n.length();"}'
+curl -u devmate localhost:8080/api/reviews -H 'Content-Type: application/json' -d '{"code":"String n = null; return n.length();"}'
 ```
 
 Or open the Code review page in the web UI. Two agent patterns work together:
@@ -91,7 +104,7 @@ One review usually needs 2 to 6 model calls, so it can take a few minutes with a
 Ask about a screenshot on the Image page, or with:
 
 ```bash
-curl localhost:8080/api/images/ask -F 'image=@error.png' -F 'question=What does this error mean?'
+curl -u devmate localhost:8080/api/images/ask -F 'image=@error.png' -F 'question=What does this error mean?'
 ```
 
 PNG, JPEG and WebP files up to 5 MB work. DevMate does not store the image. With Gemini, it is sent to Google.
