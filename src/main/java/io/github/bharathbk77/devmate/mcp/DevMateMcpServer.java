@@ -14,7 +14,7 @@ import org.springframework.stereotype.Component;
 /**
  * Tools that other AI applications can call at {@code /mcp}.
  * <p>
- * The endpoint has no login, so only add read-only tools here. Email and delete tools stay in
+ * Calls to it skip the Approve button, so only add read-only tools here. Email and delete tools stay in
  * {@link io.github.bharathbk77.devmate.tools.DevMateTools}, which is used by the chat only.
  */
 @Component

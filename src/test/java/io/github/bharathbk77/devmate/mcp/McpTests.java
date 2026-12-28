@@ -1,5 +1,8 @@
 package io.github.bharathbk77.devmate.mcp;
 
+import java.net.http.HttpRequest;
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 
@@ -31,6 +34,10 @@ import static org.mockito.Mockito.when;
 /** Starts the MCP server on a free port and calls it over HTTP with a real MCP client. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class McpTests {
+
+	/** The user from the test application.properties. */
+	private static final String LOGIN = "Basic "
+			+ Base64.getEncoder().encodeToString("devmate:test-password".getBytes(StandardCharsets.UTF_8));
 
 	@LocalServerPort
 	int port;
@@ -104,7 +111,9 @@ class McpTests {
 	}
 
 	private static McpSyncClient clientFor(String url) {
-		return McpClient.sync(HttpClientStreamableHttpTransport.builder(url).build()).build();
+		return McpClient.sync(HttpClientStreamableHttpTransport.builder(url)
+			.requestBuilder(HttpRequest.newBuilder().header("Authorization", LOGIN))
+			.build()).build();
 	}
 
 	private List<ToolCallback> toolsFrom(McpSyncClient mcpClient, McpToolFilter filter) {
