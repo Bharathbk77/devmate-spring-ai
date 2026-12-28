@@ -8,6 +8,7 @@ An AI engineering assistant built with Java 21, Spring Boot 4.2 and Spring AI 2.
 ollama serve               # in its own terminal
 ollama pull qwen3:8b       # first time only
 ollama pull nomic-embed-text  # first time only, for document search
+ollama pull qwen3-vl:8b    # first time only, for questions about images (6 GB)
 docker compose up -d db    # PostgreSQL
 ./mvnw spring-boot:run
 ```
@@ -85,6 +86,18 @@ Or open the Code review page in the web UI. Two agent patterns work together:
 
 One review usually needs 2 to 6 model calls, so it can take a few minutes with a local model. The code is never run.
 
+## Images and voice
+
+Ask about a screenshot on the Image page, or with:
+
+```bash
+curl localhost:8080/api/images/ask -F 'image=@error.png' -F 'question=What does this error mean?'
+```
+
+PNG, JPEG and WebP files up to 5 MB work. DevMate does not store the image. With Gemini, it is sent to Google.
+
+In the chat, **Speak** turns speech into text and **Read aloud** reads an answer. Both are browser features, so they do not use the AI model. Some browsers, such as Chrome, send the recording to their own speech service. Speak is hidden in browsers that do not support it.
+
 ## Where data is stored
 
 Conversations and documents are stored in PostgreSQL with the pgvector extension.
@@ -105,5 +118,5 @@ Copy `.env.example` to `.env`, set `AI_PROVIDER=google-genai` and `GEMINI_API_KE
 - [x] 5. Tool calling with approval
 - [x] 6. MCP server and client
 - [x] 7. Agent patterns
-- [ ] 8. Image and voice
+- [x] 8. Image and voice
 - [ ] 9. Evaluation, guardrails and observability
