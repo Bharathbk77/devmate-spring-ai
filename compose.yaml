@@ -21,6 +21,8 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/devmate
       SPRING_DATASOURCE_USERNAME: devmate
       SPRING_DATASOURCE_PASSWORD: devmate
+      TELEMETRY_ENABLED: ${TELEMETRY_ENABLED:-false}
+      TELEMETRY_URL: http://grafana:4318
     depends_on:
       db:
         condition: service_healthy
@@ -33,7 +35,7 @@ services:
     image: pgvector/pgvector:pg17
     ports:
       # For ./mvnw spring-boot:run. 127.0.0.1 keeps it closed to the network.
-      - "127.0.0.1:5432:5432"
+      - "127.0.0.1:5433:5432"
     environment:
       POSTGRES_DB: devmate
       POSTGRES_USER: devmate
@@ -45,6 +47,15 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+
+  # Shows traces and metrics. Starts only when asked for: docker compose up -d grafana
+  grafana:
+    image: grafana/otel-lgtm:0.44.0
+    profiles: [observability]
+    ports:
+      # Only reachable from this computer
+      - "127.0.0.1:3000:3000" # web page
+      - "127.0.0.1:4318:4318" # receives the data from DevMate
 
 volumes:
   db-data:

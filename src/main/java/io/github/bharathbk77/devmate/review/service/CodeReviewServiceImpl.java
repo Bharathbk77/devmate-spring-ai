@@ -13,6 +13,10 @@ import io.github.bharathbk77.devmate.review.dto.Finding;
 import io.github.bharathbk77.devmate.review.dto.Findings;
 import io.github.bharathbk77.devmate.review.dto.FixCheck;
 import io.github.bharathbk77.devmate.review.dto.ProposedFix;
+import io.micrometer.context.ContextExecutorService;
+import io.micrometer.context.ContextSnapshotFactory;
+import io.micrometer.observation.Observation;
+import io.micrometer.observation.ObservationRegistry;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
@@ -34,6 +38,8 @@ public class CodeReviewServiceImpl implements CodeReviewService {
 
 	private final ChatClient chatClient;
 
+	private final ObservationRegistry observations;
+
 	private final Resource bugPrompt;
 
 	private final Resource securityPrompt;
@@ -42,11 +48,13 @@ public class CodeReviewServiceImpl implements CodeReviewService {
 
 	private final Resource checkPrompt;
 
-	public CodeReviewServiceImpl(ChatClient chatClient, @Value("classpath:prompts/review-bugs.st") Resource bugPrompt,
+	public CodeReviewServiceImpl(ChatClient chatClient, ObservationRegistry observations,
+			@Value("classpath:prompts/review-bugs.st") Resource bugPrompt,
 			@Value("classpath:prompts/review-security.st") Resource securityPrompt,
 			@Value("classpath:prompts/review-fix.st") Resource fixPrompt,
 			@Value("classpath:prompts/review-check.st") Resource checkPrompt) {
 		this.chatClient = chatClient;
+		this.observations = observations;
 		this.bugPrompt = bugPrompt;
 		this.securityPrompt = securityPrompt;
 		this.fixPrompt = fixPrompt;
@@ -69,9 +77,12 @@ public class CodeReviewServiceImpl implements CodeReviewService {
 	private CodeReview runAgents(String code) {
 		List<Finding> bugs;
 		List<Finding> security;
-		try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
-			var bugReview = CompletableFuture.supplyAsync(() -> findProblems(bugPrompt, code), executor);
-			var securityReview = CompletableFuture.supplyAsync(() -> findProblems(securityPrompt, code), executor);
+		// The wrapper tells the new threads which request they belong to, so both appear in its trace
+		try (var executor = ContextExecutorService.wrap(Executors.newVirtualThreadPerTaskExecutor(),
+				ContextSnapshotFactory.builder().build())) {
+			var bugReview = CompletableFuture.supplyAsync(() -> findProblems("bug reviewer", bugPrompt, code), executor);
+			var securityReview = CompletableFuture
+				.supplyAsync(() -> findProblems("security reviewer", securityPrompt, code), executor);
 			bugs = bugReview.join();
 			security = securityReview.join();
 		}
@@ -81,8 +92,8 @@ public class CodeReviewServiceImpl implements CodeReviewService {
 		return new CodeReview(bugs, security, writeFix(code, Stream.concat(bugs.stream(), security.stream()).toList()));
 	}
 
-	private List<Finding> findProblems(Resource reviewerPrompt, String code) {
-		List<Finding> findings = ask(reviewerPrompt, section("code", code), Findings.class).findings();
+	private List<Finding> findProblems(String agent, Resource reviewerPrompt, String code) {
+		List<Finding> findings = ask(agent, reviewerPrompt, section("code", code), Findings.class).findings();
 		return findings == null ? List.of() : findings;
 	}
 
@@ -90,8 +101,8 @@ public class CodeReviewServiceImpl implements CodeReviewService {
 		String task = section("code", code) + section("findings", describe(findings));
 		String fixRequest = task;
 		for (int attempt = 1;; attempt++) {
-			ProposedFix fix = ask(fixPrompt, fixRequest, ProposedFix.class);
-			FixCheck check = ask(checkPrompt, task + section("fix", fix.code()), FixCheck.class);
+			ProposedFix fix = ask("fixer", fixPrompt, fixRequest, ProposedFix.class);
+			FixCheck check = ask("checker", checkPrompt, task + section("fix", fix.code()), FixCheck.class);
 			if (check.approved() || attempt == MAX_ATTEMPTS) {
 				return new CodeReview.Fix(fix.code(), fix.explanation(), check.approved(),
 						check.approved() ? "" : check.feedback(), attempt);
@@ -100,12 +111,16 @@ public class CodeReviewServiceImpl implements CodeReviewService {
 		}
 	}
 
-	private <T> T ask(Resource systemPrompt, String message, Class<T> replyType) {
-		T reply = chatClient.prompt()
-			.system(systemPrompt)
-			.user(message)
-			.call()
-			.entity(replyType, spec -> spec.useProviderStructuredOutput().validateSchema());
+	/** Records each call under the name of the agent, because all agents use the same model. */
+	private <T> T ask(String agent, Resource systemPrompt, String message, Class<T> replyType) {
+		T reply = Observation.createNotStarted("devmate.agent", observations)
+			.contextualName(agent)
+			.lowCardinalityKeyValue("agent", agent)
+			.observe(() -> chatClient.prompt()
+				.system(systemPrompt)
+				.user(message)
+				.call()
+				.entity(replyType, spec -> spec.useProviderStructuredOutput().validateSchema()));
 		if (reply == null) {
 			throw new AiProviderException("AI provider returned an empty response");
 		}

@@ -56,6 +56,31 @@ The normal tests use a fake model. After changing a prompt or a model, check the
 
 It checks document answers, prompt injection, memory, email approval, bug severity and code review. A model can answer differently each time, so run a failed check again before changing anything. To try another model, put `OLLAMA_MODEL=...` in front of the command.
 
+## See what the AI does
+
+DevMate measures each request: how long every step took, which tools ran and how many tokens were used. The text of questions and answers is not recorded.
+
+Numbers since the last start, without any extra software:
+
+```bash
+curl -u devmate localhost:8080/actuator/metrics                             # all names
+curl -u devmate localhost:8080/actuator/metrics/gen_ai.client.token.usage   # tokens
+curl -u devmate localhost:8080/actuator/metrics/gen_ai.client.operation     # model calls and their time
+curl -u devmate localhost:8080/actuator/metrics/spring.ai.tool              # tool calls
+curl -u devmate localhost:8080/actuator/metrics/devmate.agent               # code review agents
+```
+
+A name appears after its first use. Add `?tag=gen_ai.token.type:output` to the token address to count only the answers.
+
+To see each request as a timeline, start Grafana (about 1 GB to download the first time) and then DevMate:
+
+```bash
+docker compose up -d grafana
+TELEMETRY_ENABLED=true ./mvnw spring-boot:run
+```
+
+Ask something, open http://localhost:3000, and choose **Explore**, then **Tempo**, then **Search**. A code review shows the two reviewers side by side, followed by the fixer and the checker. Each log line also has the trace id of its request, so you can search for it in Tempo. Stopping Grafana with `docker compose rm -sf grafana` deletes its data.
+
 ## Try the API
 
 `curl` asks for the password.
@@ -149,4 +174,4 @@ Copy `.env.example` to `.env`, set `AI_PROVIDER=google-genai` and `GEMINI_API_KE
 - [x] 6. MCP server and client
 - [x] 7. Agent patterns
 - [x] 8. Image and voice
-- [ ] 9. Evaluation, guardrails and observability
+- [x] 9. Evaluation, guardrails and observability
