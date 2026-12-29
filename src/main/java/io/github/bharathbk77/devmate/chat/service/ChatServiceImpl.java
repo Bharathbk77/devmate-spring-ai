@@ -134,17 +134,26 @@ public class ChatServiceImpl implements ChatService {
 			.advisors(memory)
 			.advisors(SessionAdvisors.session(request.conversationId().toString()))
 			.user(request.message());
-		if (!docs.isEmpty()) {
-			String context = docs.stream()
-				.map(doc -> "[" + doc.getMetadata().getOrDefault("source", "doc") + "]\n" + doc.getText())
-				.collect(Collectors.joining("\n\n"));
-			// Not part of the user message, because that is saved and shown in the history.
-			// system() replaces the default prompt, so the default is repeated here.
-			spec = spec.system(systemPrompt
-					+ "\n\nUse the following documentation excerpts when relevant, and cite their source names:\n\n"
-					+ context);
+		// Not part of the user message, because that is saved and shown in the history.
+		// system() replaces the default prompt, so the default is repeated here.
+		String system = systemPrompt;
+		String decisions = approvalService.describeDecisions();
+		if (!decisions.isEmpty()) {
+			system += "\n\nThe user already decided these approvals. This is newer than the tool results in the chat:\n"
+					+ decisions;
 		}
-		return spec;
+		if (!docs.isEmpty()) {
+			system += "\n\nUse the following documentation excerpts when relevant, and cite their source names:\n\n"
+					+ docs.stream().map(ChatServiceImpl::asData).collect(Collectors.joining("\n\n"));
+		}
+		return spec.system(system);
+	}
+
+	/** Marks the text as data. Without this, an uploaded file could pose as part of the system prompt. */
+	private static String asData(Document doc) {
+		String text = "Source: " + doc.getMetadata().getOrDefault("source", "doc") + "\n" + doc.getText();
+		// A file must not be able to end its own block early
+		return "<document>\n" + text.replaceAll("(?i)<\\s*/?\\s*document", "[document") + "\n</document>";
 	}
 
 	private static List<String> extractCitations(List<Document> docs) {

@@ -39,6 +39,13 @@ One username and password protect the UI, the API and `/mcp`. Your browser asks 
 
 Only `/actuator/health` works without a login. Use HTTPS on a server, because the password is sent with each request.
 
+## Guardrails
+
+- **Wrong passwords:** after 10 from one address, that address is blocked for up to 15 minutes. Restarting the app clears the block.
+- **AI requests:** 20 per minute for the whole app. Change it with `AI_REQUESTS_PER_MINUTE`. A code review counts as one request but makes several model calls. `/mcp` is not included.
+- **Prompt injection:** documents and tool results are marked as data, and the model is told not to follow instructions inside them. This lowers the risk but does not remove it.
+- **Approval:** sending an email or deleting a document always needs a click on Approve. The full email is shown first, so read it before approving.
+
 ## Try the API
 
 `curl` asks for the password.

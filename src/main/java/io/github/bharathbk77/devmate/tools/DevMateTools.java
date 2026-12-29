@@ -74,8 +74,7 @@ public class DevMateTools {
 					documentService.deleteByTitle(title);
 					return "Deleted \"" + title + "\" from the knowledge base.";
 				});
-		return "Pending user approval (id: " + approval.id()
-				+ "). Ask the user to click Approve or Reject to confirm deleting \"" + title + "\".";
+		return waitingFor(approval);
 	}
 
 	@Tool(description = "Get calendar events for a given date (e.g. 2026-12-21 or today)")
@@ -146,7 +145,7 @@ public class DevMateTools {
 			@ToolParam(description = "Email subject") String subject,
 			@ToolParam(description = "Email body") String body) {
 		PendingApproval approval = approvalService.register("sendEmail",
-				"Send email to " + to + " | Subject: \"" + subject + "\"", () -> {
+				"Send email to " + to + "\nSubject: " + subject + "\n\n" + body, () -> {
 					if (mailSender != null && mailFrom != null && !mailFrom.isBlank()) {
 						SimpleMailMessage message = new SimpleMailMessage();
 						message.setFrom(mailFrom);
@@ -156,10 +155,16 @@ public class DevMateTools {
 						mailSender.send(message);
 						return "Email sent to " + to + " via Gmail.";
 					}
-					return "Email sent to " + to + " (demo mode: set GMAIL_USERNAME and GMAIL_APP_PASSWORD for real Gmail).";
+					return "No email was sent to " + to
+							+ ", because Gmail is not set up. Set GMAIL_USERNAME and GMAIL_APP_PASSWORD.";
 				});
-		return "Pending user approval (id: " + approval.id()
-				+ "). Ask the user to click Approve or Reject to confirm sending the email to " + to + ".";
+		return waitingFor(approval);
+	}
+
+	private static String waitingFor(PendingApproval approval) {
+		return "Not done yet. Approval id: " + approval.id()
+				+ ". Tell the user to click the Approve or Reject button that DevMate shows below this answer. "
+				+ "Typing approve in the chat does not work.";
 	}
 
 }
