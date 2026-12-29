@@ -53,6 +53,24 @@ export interface DocumentInfo {
   chunks: number
 }
 
+/** Matches the Java record DashboardSummary. */
+export interface DashboardSummary {
+  status: string
+  chatProvider: string
+  chatModel: string
+  embeddingProvider: string
+  documents: number
+  chunks: number
+  tokens: { input: number; output: number; total: number }
+  chatCalls: { count: number; avgSeconds: number; maxSeconds: number }
+  embeddingCalls: { count: number; avgSeconds: number; maxSeconds: number }
+  agents: { name: string; count: number; avgSeconds: number; maxSeconds: number }[]
+  tools: { name: string; count: number; avgSeconds: number }[]
+  approvals: { pending: number; approved: number; rejected: number; failed: number }
+  requestsPerMinuteLimit: number
+  integrations: { mcpServer: boolean; mcpClient: boolean; gmail: boolean; telemetry: boolean }
+}
+
 /** The parts of Spring's ProblemDetail that the UI shows. */
 interface ProblemDetail {
   detail?: string
@@ -139,6 +157,11 @@ export async function askAboutImage(image: File, question: string): Promise<{ co
   formData.append('image', image)
   formData.append('question', question)
   const response = await request('/api/images/ask', { method: 'POST', body: formData })
+  return response.json()
+}
+
+export async function loadDashboard(): Promise<DashboardSummary> {
+  const response = await request('/api/dashboard', { headers: { Accept: 'application/json' } })
   return response.json()
 }
 

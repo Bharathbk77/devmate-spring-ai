@@ -44,7 +44,7 @@ class SecurityTests {
 	ChatModel chatModel;
 
 	@ParameterizedTest
-	@ValueSource(strings = { "/", "/api/docs", "/mcp", "/actuator", "/actuator/metrics" })
+	@ValueSource(strings = { "/", "/api/docs", "/api/dashboard", "/mcp", "/actuator", "/actuator/metrics" })
 	void asksForLogin(String path) throws Exception {
 		var response = send(request(path).GET());
 		assertThat(response.statusCode()).isEqualTo(401);
