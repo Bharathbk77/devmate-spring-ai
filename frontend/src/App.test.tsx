@@ -223,6 +223,41 @@ test('shows a clear message when the stream drops mid-answer', async () => {
   expect((await screen.findByRole('alert')).textContent).toBe('Connection lost while receiving the answer. Please try again.')
 })
 
+test('shows the dashboard usage metrics and integrations', async () => {
+  const fetchStub = stubResponse(
+    JSON.stringify({
+      status: 'UP',
+      chatProvider: 'ollama',
+      chatModel: 'qwen3:8b',
+      embeddingProvider: 'ollama',
+      documents: 3,
+      chunks: 18,
+      tokens: { input: 1200, output: 800, total: 2000 },
+      chatCalls: { count: 3, avgSeconds: 11.77, maxSeconds: 37.3 },
+      embeddingCalls: { count: 2, avgSeconds: 0.94, maxSeconds: 1.1 },
+      agents: [
+        { name: 'security reviewer', count: 2, avgSeconds: 37.3, maxSeconds: 40.1 },
+        { name: 'bug reviewer', count: 2, avgSeconds: 18.8, maxSeconds: 20.0 },
+      ],
+      tools: [{ name: 'listIndexedDocuments', count: 3, avgSeconds: 0.12 }],
+      approvals: { pending: 0, approved: 2, rejected: 1, failed: 0 },
+      requestsPerMinuteLimit: 20,
+      integrations: { mcpServer: true, mcpClient: false, gmail: false, telemetry: true },
+    }),
+  )
+  window.location.hash = '#dashboard'
+  render(<App />)
+  expect(await screen.findByText('qwen3:8b · Embed: ollama')).toBeTruthy()
+  expect(screen.getByText('$0.00 (local)')).toBeTruthy()
+  expect(screen.getByText('2,000')).toBeTruthy()
+  expect(screen.getByText('3 chat · 2 embed')).toBeTruthy()
+  expect(screen.getByText('3 docs')).toBeTruthy()
+  expect(screen.getByText('security reviewer')).toBeTruthy()
+  expect(screen.getByText('listIndexedDocuments')).toBeTruthy()
+  expect(screen.getByText('20 req/min')).toBeTruthy()
+  expect(fetchStub).toHaveBeenCalledWith('/api/dashboard', expect.anything())
+})
+
 test('restores the previous conversation, and New chat deletes it', async () => {
   localStorage.setItem('devmate.conversationId', 'old-id')
   const fetchStub = stubResponse(JSON.stringify([{ role: 'user', text: 'earlier question' }]))

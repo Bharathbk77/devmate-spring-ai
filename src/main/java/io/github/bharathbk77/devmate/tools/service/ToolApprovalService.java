@@ -74,6 +74,10 @@ public class ToolApprovalService {
 		return decided(id, new ApprovalResult("REJECTED", "Action rejected by user."));
 	}
 
+	/** Counts of pending and recent approval outcomes for the dashboard. */
+	public record Counts(int pending, int approved, int rejected, int failed) {
+	}
+
 	/** One line per recent decision, or an empty text. */
 	public String describeDecisions() {
 		synchronized (decisions) {
@@ -83,6 +87,24 @@ public class ToolApprovalService {
 						+ entry.getValue().message())
 				.collect(Collectors.joining("\n"));
 		}
+	}
+
+	public Counts counts() {
+		int approved = 0;
+		int rejected = 0;
+		int failed = 0;
+		synchronized (decisions) {
+			for (ApprovalResult result : decisions.values()) {
+				switch (result.status()) {
+					case "APPROVED" -> approved++;
+					case "REJECTED" -> rejected++;
+					case "FAILED" -> failed++;
+					default -> {
+					}
+				}
+			}
+		}
+		return new Counts(pending.size(), approved, rejected, failed);
 	}
 
 	private ApprovalResult decided(UUID id, ApprovalResult result) {
