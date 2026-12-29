@@ -1,0 +1,64 @@
+# Custom secret-scanning rules layered on top of gitleaks defaults.
+# Catches Spring Boot placeholder defaults (e.g. ${GMAIL_APP_PASSWORD:xxxx xxxx xxxx xxxx})
+# and Gmail credentials that generic high-entropy detectors miss.
+
+title = "DevMate gitleaks config"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "spring-secret-env-default"
+description = "Non-empty default value in a Spring secret/password/API-key placeholder"
+regex = '''(?i)(?:password|api-key|secret|token)\s*=\s*\$\{[A-Z0-9_]+:([^}\s][^}]*)\}'''
+secretGroup = 1
+path = '''(?i)\.(properties|ya?ml)$'''
+tags = ["spring", "secret"]
+
+  [[rules.allowlists]]
+  description = "Allow safe placeholders and scrubbed history markers"
+  regexes = ['''^(not-set|REMOVED_PASSWORD|REMOVED_EMAIL)$''']
+
+[[rules]]
+id = "spring-hardcoded-sensitive-prop"
+description = "Hardcoded password or API key in Spring configuration"
+regex = '''(?i)spring\.(?:mail\.password|security\.user\.password|ai\.[a-z0-9.-]*api-key)\s*=\s*([^\s$#][^\s]*)'''
+secretGroup = 1
+path = '''(?i)\.(properties|ya?ml)$'''
+tags = ["spring", "secret"]
+
+  [[rules.allowlists]]
+  description = "Allow test-only password inside test config only"
+  condition = "AND"
+  regexes = ['''^test-password$''']
+  paths = ['''^src/test/resources/config/application\.properties$''']
+
+  [[rules.allowlists]]
+  description = "Allow safe placeholders and scrubbed history markers"
+  regexes = ['''^(not-set|REMOVED_PASSWORD)$''']
+
+[[rules]]
+id = "spring-hardcoded-mail-username"
+description = "Hardcoded spring.mail.username instead of an environment variable"
+regex = '''(?i)spring\.mail\.username\s*=\s*([^\s$#][^\s]*)'''
+secretGroup = 1
+path = '''(?i)\.(properties|ya?ml)$'''
+tags = ["spring", "email"]
+
+  [[rules.allowlists]]
+  description = "Allow scrubbed history markers"
+  regexes = ['''^REMOVED_EMAIL$''']
+
+[[rules]]
+id = "gmail-app-password-4x4"
+description = "Gmail App Password pattern (four 4-letter lowercase groups)"
+regex = '''(^|[^a-zA-Z])[a-z]{4} [a-z]{4} [a-z]{4} [a-z]{4}([^a-zA-Z]|$)'''
+path = '''(?i)\.(properties|ya?ml|env)$'''
+tags = ["gmail", "secret"]
+
+[[rules]]
+id = "gmail-address-in-config"
+description = "Personal Gmail address committed in a configuration file"
+regex = '''(?i)[a-z0-9._%+-]+@gmail\.com'''
+path = '''(?i)(application[^/]*\.properties|compose\.ya?ml|\.env.*)$'''
+tags = ["gmail", "pii"]

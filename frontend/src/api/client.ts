@@ -34,7 +34,7 @@ export interface PendingApproval {
 
 /** Matches the Java record ApprovalResult. */
 export interface ApprovalResult {
-  status: 'APPROVED' | 'REJECTED'
+  status: 'APPROVED' | 'REJECTED' | 'FAILED'
   message: string
 }
 

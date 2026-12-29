@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Local secret guard: blocks secrets BEFORE they are committed and pushed to GitHub.
+# Enable once with: git config core.hooksPath .githooks
+
+if command -v gitleaks >/dev/null 2>&1; then
+  gitleaks git --pre-commit --staged --config .gitleaks.toml --redact --verbose --exit-code 1
+  exit 0
+fi
+
+# Fallback checks when gitleaks is not installed locally (macOS & Linux compatible)
+staged_files=$(git diff --cached --name-only --diff-filter=ACM)
+if [[ -z "$staged_files" ]]; then
+  exit 0
+fi
+
+# Block committing .env files or private keys directly
+while IFS= read -r file; do
+  case "$file" in
+    .env|*.env|.env.*)
+      if [[ "$file" != ".env.example" ]]; then
+        echo "BLOCKED: refusing to commit env file '$file'." >&2
+        exit 1
+      fi
+      ;;
+    *.pem|*.key|*.p12|*.jks)
+      echo "BLOCKED: refusing to commit key/certificate file '$file'." >&2
+      exit 1
+      ;;
+  esac
+done <<< "$staged_files"
+
+# Inspect added lines in configuration files for Gmail credentials or non-empty secret defaults
+config_diff=$(git diff --cached -U0 -- '*.properties' '*.yml' '*.yaml' | grep -E '^\+[^+]' || true)
+if [[ -n "$config_diff" ]]; then
+  if echo "$config_diff" | grep -Eq '(^|[^a-zA-Z])[a-z]{4} [a-z]{4} [a-z]{4} [a-z]{4}([^a-zA-Z]|$)'; then
+    echo "BLOCKED: possible Gmail App Password detected in staged config file." >&2
+    exit 1
+  fi
+  if echo "$config_diff" | grep -Eiq '[a-z0-9._%+-]+@gmail\.com'; then
+    echo "BLOCKED: Gmail address detected in staged config file. Use GMAIL_USERNAME env var." >&2
+    exit 1
+  fi
+  secret_defaults=$(echo "$config_diff" | grep -Ei '(password|api-key|secret|token)[[:space:]]*=[[:space:]]*\$\{[A-Z0-9_]+:[^}[:space:]][^}]*\}' | grep -Eiv ':(not-set|REMOVED_PASSWORD|REMOVED_EMAIL)\}' || true)
+  if [[ -n "$secret_defaults" ]]; then
+    echo "BLOCKED: non-empty default secret found in Spring placeholder. Leave the default empty (\${VAR:})." >&2
+    exit 1
+  fi
+fi
+
+echo "Pre-commit secret check passed (tip: install gitleaks for full scanning: brew install gitleaks)."

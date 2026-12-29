@@ -1,15 +1,18 @@
 package io.github.bharathbk77.devmate.security;
 
+import java.time.Duration;
 import java.util.Set;
 
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.www.BasicAuthenticationFilter;
 
 /**
  * One username and password protect the UI, the API and the MCP server. Spring Boot creates
@@ -21,8 +24,11 @@ class SecurityConfig {
 	private static final Set<String> READ_ONLY_METHODS = Set.of("GET", "HEAD", "OPTIONS", "TRACE");
 
 	@Bean
-	SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+	SecurityFilterChain securityFilterChain(HttpSecurity http,
+			@Value("${devmate.limits.failed-logins}") int maxFailedLogins) throws Exception {
 		return http
+			.addFilterBefore(new LoginLimitFilter(maxFailedLogins, Duration.ofMinutes(15)),
+					BasicAuthenticationFilter.class)
 			.authorizeHttpRequests(requests -> requests
 				// Spring's internal step that writes an error response. Clients cannot start it.
 				.dispatcherTypeMatchers(DispatcherType.ERROR)

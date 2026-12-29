@@ -66,7 +66,7 @@ jobs:
         with:
           fetch-depth: 0 # full history, so old commits are checked too
       - name: Look for committed keys and passwords
-        run: docker run --rm -v "$PWD:/repo:ro" "$GITLEAKS_IMAGE" git /repo --redact --verbose
+        run: docker run --rm -v "$PWD:/repo:ro" "$GITLEAKS_IMAGE" git /repo --config /repo/.gitleaks.toml --redact --verbose --exit-code 1
 
   code-security:
     runs-on: ubuntu-latest
@@ -74,7 +74,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Look for insecure code patterns
-        run: docker run --rm -v "$PWD:/src:ro" "$SEMGREP_IMAGE" semgrep scan --config p/java --config p/typescript --config p/react --config p/dockerfile --metrics=off --error /src
+        run: docker run --rm -v "$PWD:/src:ro" "$SEMGREP_IMAGE" semgrep scan --config p/java --config p/typescript --config p/react --config p/dockerfile --config p/secrets --metrics=off --error /src
 
   # Stage 2: check every library packed inside the jar
   dependencies:
