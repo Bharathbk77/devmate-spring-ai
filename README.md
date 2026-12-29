@@ -46,6 +46,16 @@ Only `/actuator/health` works without a login. Use HTTPS on a server, because th
 - **Prompt injection:** documents and tool results are marked as data, and the model is told not to follow instructions inside them. This lowers the risk but does not remove it.
 - **Approval:** sending an email or deleting a document always needs a click on Approve. The full email is shown first, so read it before approving.
 
+## Check the quality of the answers
+
+The normal tests use a fake model. After changing a prompt or a model, check the real answers. Ollama must be running, and it takes a few minutes:
+
+```bash
+./mvnw test -Peval
+```
+
+It checks document answers, prompt injection, memory, email approval, bug severity and code review. A model can answer differently each time, so run a failed check again before changing anything. To try another model, put `OLLAMA_MODEL=...` in front of the command.
+
 ## Try the API
 
 `curl` asks for the password.

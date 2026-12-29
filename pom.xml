@@ -15,6 +15,8 @@
 	<description>AI engineering assistant built with Spring AI</description>
 	<properties>
 		<java.version>21</java.version>
+		<!-- These tests need Ollama, so they only run with -Peval -->
+		<excludedGroups>eval</excludedGroups>
 		<spring-ai.version>2.1.0</spring-ai.version>
 		<!-- Security fixes newer than the Spring defaults. Remove once Spring catches up. -->
 		<tomcat.version>11.0.30</tomcat.version>
@@ -137,5 +139,16 @@
 			</plugin>
 		</plugins>
 	</build>
+
+	<profiles>
+		<!-- ./mvnw test -Peval checks the answers of the real models -->
+		<profile>
+			<id>eval</id>
+			<properties>
+				<groups>eval</groups>
+				<excludedGroups>none</excludedGroups>
+			</properties>
+		</profile>
+	</profiles>
 
 </project>
