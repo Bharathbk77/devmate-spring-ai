@@ -9,12 +9,17 @@ services:
       APP_PASSWORD: ${APP_PASSWORD:-}
       AI_REQUESTS_PER_MINUTE: ${AI_REQUESTS_PER_MINUTE:-20}
       AI_PROVIDER: ${AI_PROVIDER:-ollama}
+      EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-${AI_PROVIDER:-ollama}}
       OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3:8b}
       OLLAMA_VISION_MODEL: ${OLLAMA_VISION_MODEL:-qwen3-vl:8b}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       # Must not be empty, even with Ollama. See application.properties.
       SPRING_AI_GOOGLE_GENAI_EMBEDDING_API_KEY: ${GEMINI_API_KEY:-not-set}
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-flash-latest}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-sonnet-4-5}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
       # Ollama runs on the Mac itself so that it can use the GPU
       OLLAMA_BASE_URL: http://host.docker.internal:11434
       # Local-only password: the database is reachable only from this computer
